@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SCT vật liệu cọc ly tâm – TCVN 7888:2014</title>
-<meta name="description" content="Tính sức chịu tải theo vật liệu cọc bê tông ly tâm ứng lực trước theo TCVN 7888:2014, xuất báo cáo PDF và Excel.">
+<title>SCT vật liệu cọc ly tâm – TCVN 7888 và TCVN 5574</title>
+<meta name="description" content="Tính sức chịu tải theo vật liệu cọc bê tông ly tâm ứng lực trước theo TCVN 7888 và TCVN 5574, xuất báo cáo PDF và Excel.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -12,7 +12,7 @@
 <header class="top">
   <div class="brand">
     <h1>Sức chịu tải vật liệu cọc bê tông ly tâm</h1>
-    <span class="sub">Theo TCVN 7888:2014 · tính ngay trên trình duyệt, không gửi dữ liệu đi đâu</span>
+    <span class="sub">Tính ngay trên trình duyệt, không gửi dữ liệu đi đâu</span>
   </div>
   <div class="actions">
     <label class="lang" title="Ngôn ngữ báo cáo">
@@ -28,7 +28,12 @@
   </div>
 </header>
 
-<main class="layout">
+<nav class="methods" role="tablist" aria-label="Phương pháp tính">
+  <button id="method-r5" class="method" role="tab" aria-selected="true" aria-controls="workspace" data-method="r5">TCVN 7888:2014 · JIS</button>
+  <button id="method-vn" class="method" role="tab" aria-selected="false" aria-controls="workspace" data-method="5574" tabindex="-1">TCVN 5574:2018</button>
+  <a href="SO-SANH.md">So sánh phương pháp (.md)</a>
+</nav>
+<main id="workspace" role="tabpanel" aria-labelledby="method-r5" class="layout">
   <form id="form" class="panel inputs" autocomplete="off">
     <fieldset>
       <legend>Cấu tạo cọc</legend>
@@ -51,6 +56,28 @@
       </div>
     </fieldset>
 
+    <div id="vn-inputs" hidden>
+      <fieldset>
+        <legend>Vật liệu · TCVN 5574</legend>
+        <div class="grid2">
+          <label>Cấp bê tông B<select name="B"><option value="40">B40</option><option value="45">B45</option><option value="50">B50</option><option value="55">B55</option><option value="60">B60</option><option value="70">B70</option><option value="80">B80</option><option value="90">B90</option><option value="100">B100</option></select></label>
+          <label>R<sub>b</sub> tính toán (MPa)<input name="Rb" type="number" step="any" required min="0"></label>
+          <label>R<sub>s</sub> thép PC (MPa)<input name="Rs" type="number" step="any" required min="0"></label>
+          <label>E<sub>s</sub> thép PC (MPa)<input name="Es" type="number" step="any" required min="0"></label>
+          <label>σ<sub>sp</sub> sau hao tổn (MPa)<input name="sp" type="number" step="any" required min="0"></label>
+        </div>
+        <p class="hint">Giá trị mặc định là ví dụ. Nhập R<sub>b</sub> đã xét hệ số điều kiện làm việc và σ<sub>sp</sub> theo giai đoạn tính. Khi đổi cấp B, nhập lại R<sub>b</sub>.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Nội lực tính toán</legend>
+        <div class="grid2">
+          <label>N nén (kN)<input name="NEd" type="number" step="any" required min="0"></label>
+          <label>|M| (kN·m)<input name="MEd" type="number" step="any" required min="0"></label>
+        </div>
+        <p class="hint">Dùng cùng tổ hợp tải, đã xét lệch tâm và ảnh hưởng bậc hai. Uốn một phương với một thanh ở biên nén trên.</p>
+      </fieldset>
+    </div>
+    <div id="r5-inputs">
     <fieldset>
       <legend>Bê tông</legend>
       <div class="grid2">
@@ -96,6 +123,7 @@
       </div>
       <p class="hint">Giá trị mặc định giống file Excel gốc (M<sub>cr</sub> nhân 0.8).</p>
     </details>
+    </div>
 
     <fieldset>
       <legend>Thông tin trên báo cáo</legend>
@@ -119,12 +147,14 @@
       <button class="tab" data-tab="rep" role="tab" type="button">Xem trước báo cáo</button>
     </nav>
     <div id="tab-res" class="tabpane">
+      <p id="vn-scope" class="warn" hidden>TCVN 5574:2018 · Điều 9.2.4 · Sức kháng tiết diện khi chịu tải ngắn hạn. Chưa xét ổn định, nứt, cắt và sức chịu tải đất nền.</p>
       <div id="kpis" class="kpis"></div>
       <div class="figs">
         <div class="figbox"><div id="fig-sec"></div></div>
         <div class="figbox wide"><div id="fig-mn"></div></div>
       </div>
       <div id="detail"></div>
+      <button type="button" class="btn ghost" id="btn-csv" hidden>Tải 101 điểm N–M (.csv)</button>
     </div>
     <div id="tab-rep" class="tabpane" hidden>
       <div id="report" class="report"></div>
@@ -133,7 +163,7 @@
 </main>
 
 <footer class="foot">
-  Port từ bảng tính "SCTVL cọc ly tâm theo TCVN 7888 R5". Kết quả chỉ mang tính tham khảo, người thiết kế chịu trách nhiệm kiểm tra.
+  Cấu tạo mặc định theo bảng SCTVL cọc ly tâm R5. Kết quả chỉ mang tính tham khảo, người thiết kế chịu trách nhiệm kiểm tra.
 </footer>
 
 <div id="toast" class="toast" hidden></div>

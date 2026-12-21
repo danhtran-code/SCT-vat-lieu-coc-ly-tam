@@ -1,4 +1,17 @@
-# Sức chịu tải vật liệu cọc bê tông ly tâm – TCVN 7888:2014
+# Sức chịu tải vật liệu cọc bê tông ly tâm
+
+Mở `index.html` qua máy chủ HTTP. Chọn tab **TCVN 7888:2014 · JIS** để tính theo bảng R5 hoặc **TCVN 5574:2018** để kiểm tra nén và uốn. Hai tab dùng chung cấu tạo cọc và thông tin báo cáo. Ứng dụng lưu dữ liệu trên trình duyệt. Liên kết chia sẻ chứa số liệu cả hai phương pháp và thông tin dự án.
+
+## Tab TCVN 5574:2018
+
+1. Xem [so sánh và giới hạn](SO-SANH.md). Chọn loại và đường kính cọc, hiệu chỉnh hình học theo bản vẽ.
+2. Nhập cấp bê tông, Rb, Rs, Es và ứng suất sau hao tổn. Các giá trị mặc định chỉ để minh họa. Khi đổi cấp B phải nhập lại Rb.
+3. Nhập lực nén N và |M| của cùng tổ hợp. Đọc điểm đỏ trên biểu đồ và kết quả kiểm tra theo Điều 9.2.4. Chỉ xét sức kháng tiết diện ngắn hạn, một vòng thép PC bám dính, uốn một phương. Cần kiểm tra riêng ổn định, cắt, nứt và địa kỹ thuật.
+4. Xem trước và xuất báo cáo PDF hoặc Excel theo tab đang mở. Excel của tab 5574 chứa bảng kết quả tĩnh và 101 điểm N–M. Tính lại trong ứng dụng khi thay số liệu. Biến dạng trong Excel tính theo ‰, trong CSV là tỷ số không thứ nguyên.
+
+Đường dẫn `index.html#method=5574` vào thẳng tab mới. Đường dẫn cũ `5574.html` tự chuyển về tab này.
+
+## Tab TCVN 7888:2014 · JIS
 
 Ứng dụng web tính sức chịu tải theo vật liệu của cọc bê tông ly tâm ứng lực trước (PC/PHC)
 theo TCVN 7888:2014 và xuất báo cáo **PDF** hoặc **Excel** (tiếng Việt hoặc tiếng Anh).
@@ -36,7 +49,7 @@ tính lại) và *M-N*. Mu lấy từ sheet M-N nên không tự cập nhật kh
 
 ## Đưa lên GitHub Pages
 
-1. Tạo repo trên GitHub, đẩy toàn bộ thư mục này lên (thư mục `Ref/` đã nằm trong `.gitignore`).
+1. Giải nén `GitHub-Pages.zip` rồi đưa nội dung bên trong lên thư mục gốc của kho GitHub. Giữ nguyên cấu trúc thư mục. Gói triển khai không chứa `Ref/`.
 2. Vào **Settings → Pages**, chọn *Deploy from a branch*, nhánh `main`, thư mục `/ (root)`.
 3. Sau vài phút trang chạy tại `https://<tài-khoản>.github.io/<tên-repo>/`.
 
@@ -60,6 +73,8 @@ index.html            giao diện
 css/style.css
 js/data.js            bảng tra TCVN 7888 (sheet Bang tra)
 js/calc.js            tính toán + đường cong M-N (sheet Bang tinh, M-N Curves, macro)
+js/vn.js              mô hình tiết diện theo TCVN 5574
+js/view5574.js        bảng tính và báo cáo TCVN 5574
 js/rows.js            danh mục dòng bảng tính, công thức Excel
 js/report.js          nội dung báo cáo Việt / Anh (sheet TM, Report_E)
 js/figures.js         hình mặt cắt cọc, biểu đồ M-N (SVG + PDF)
@@ -69,6 +84,7 @@ js/export-xlsx.js     xuất Excel (ExcelJS)
 vendor/               jsPDF (MIT), ExcelJS (MIT)
 fonts/                Open Sans (Apache 2.0)
 tools/test_calc.mjs   kiểm thử so với Excel
+tools/test5574.mjs    kiểm tra nén đều, hội tụ, hình học chung và báo cáo
 ```
 
 Kết quả chỉ mang tính tham khảo; người thiết kế chịu trách nhiệm kiểm tra.

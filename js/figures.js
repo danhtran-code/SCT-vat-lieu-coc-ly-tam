@@ -84,10 +84,15 @@ export function mnFigure(r, lang = "vi") {
   const items = [];
   const pts = r.mn.points.filter((p) => Number.isFinite(p.M));
   const Ns = pts.map((p) => p.N), Ms = pts.map((p) => p.M);
+  const demand = r.mn.demand;
+  if (demand) {
+    Ns.push(demand.N, 0);
+    Ms.push(demand.M);
+  }
   const xs = niceStep(Math.max(...Ns) - Math.min(...Ns), 8);
   const x0 = Math.floor(Math.min(...Ns) / xs) * xs, x1 = Math.ceil(Math.max(...Ns) / xs) * xs;
-  const ys = niceStep(Math.max(...Ms, r.Mcr) * 1.08, 6);
-  const y0 = 0, y1 = Math.ceil((Math.max(...Ms, r.Mcr) * 1.08) / ys) * ys;
+  const ys = niceStep(Math.max(...Ms, r.Mcr ?? 0) * 1.08, 6);
+  const y0 = 0, y1 = Math.ceil((Math.max(...Ms, r.Mcr ?? 0) * 1.08) / ys) * ys;
   const X = (v) => L + ((v - x0) / (x1 - x0)) * (R - L);
   const Y = (v) => B - ((v - y0) / (y1 - y0)) * (B - T);
   const ink = "#1b2733", grid = "#dde3e9";
@@ -104,25 +109,36 @@ export function mnFigure(r, lang = "vi") {
   if (x0 < 0 && x1 > 0) items.push({ t: "line", x1: X(0), y1: T, x2: X(0), y2: B, w: 0.25, stroke: "#8795a1" });
 
   // đường cong M-N
-  const curve = catmull(pts.map((p) => [X(p.N), Y(p.M)]));
+  const xy = pts.map((p) => [X(p.N), Y(p.M)]);
+  const curve = demand ? xy : catmull(xy);
   items.push({ t: "poly", pts: curve, w: 0.6, stroke: "#1f5f9e" });
-  for (const p of pts) items.push({ t: "circle", cx: X(p.N), cy: Y(p.M), r: 0.6, fill: "#1f5f9e" });
+  if (demand) {
+    const x = X(demand.N), y = Y(demand.M);
+    const stroke = "#b43922";
+    items.push({ t: "line", x1: L, y1: y, x2: x, y2: y, w: 0.3, stroke, dash: [1, 1] });
+    items.push({ t: "line", x1: x, y1: B, x2: x, y2: y, w: 0.3, stroke, dash: [1, 1] });
+    items.push({ t: "circle", cx: x, cy: y, r: 1.5, fill: stroke });
+    items.push({ t: "text", x: R, y: B + 14, anchor: "end", size: 7, color: stroke,
+      s: (lang === "en" ? "Design point" : "Nội lực") + " (N, M) = (" + fmt(demand.N) + " kN, " + fmt(demand.M) + " kNm)" });
+  } else {
+    for (const p of pts) items.push({ t: "circle", cx: X(p.N), cy: Y(p.M), r: 0.6, fill: "#1f5f9e" });
 
-  // Mcr tại N = 0
-  items.push({ t: "line", x1: L, y1: Y(r.Mcr), x2: X(0) + 14, y2: Y(r.Mcr), w: 0.25, stroke: "#c0392b", dash: [1.5, 1] });
-  items.push({ t: "text", x: X(0) + 15, y: Y(r.Mcr) + 1, s: `Mcr = ${fmt(r.Mcr, 1)} kNm`, size: 6.5, color: "#c0392b" });
-  // Mu tại N = 0
-  items.push({ t: "circle", cx: X(0), cy: Y(r.Mu), r: 1.1, fill: "#c0392b" });
-  items.push({ t: "text", x: X(0) + 2, y: Y(r.Mu) - 2, s: `Mu = ${fmt(r.Mu, 1)} kNm`, size: 7, b: true, color: "#c0392b" });
+    // Mcr tại N = 0
+    items.push({ t: "line", x1: L, y1: Y(r.Mcr), x2: X(0) + 14, y2: Y(r.Mcr), w: 0.25, stroke: "#c0392b", dash: [1.5, 1] });
+    items.push({ t: "text", x: X(0) + 15, y: Y(r.Mcr) + 1, s: `Mcr = ${fmt(r.Mcr, 1)} kNm`, size: 6.5, color: "#c0392b" });
+    // Mu tại N = 0
+    items.push({ t: "circle", cx: X(0), cy: Y(r.Mu), r: 1.1, fill: "#c0392b" });
+    items.push({ t: "text", x: X(0) + 2, y: Y(r.Mu) - 2, s: `Mu = ${fmt(r.Mu, 1)} kNm`, size: 7, b: true, color: "#c0392b" });
 
+  }
   const tN = lang === "en" ? "Axial force Nu (kN)" : "Lực dọc trục Nu (kN)";
   const tM = lang === "en" ? "Bending moment Mu (kNm)" : "Moment uốn Mu (kNm)";
   const tt = lang === "en" ? "Ultimate M-N interaction curve" : "Quan hệ M-N trạng thái cực hạn";
   items.push({ t: "text", x: (L + R) / 2, y: B + 10, s: tN, size: 7.5, anchor: "middle" });
   items.push({ t: "text", x: 6, y: (T + B) / 2, s: tM, size: 7.5, anchor: "middle", rot: -90 });
   items.push({ t: "text", x: (L + R) / 2, y: T - 3, s: tt, size: 8.5, anchor: "middle", b: true });
-  items.push({ t: "text", x: L + 2, y: B - 2, s: lang === "en" ? "(Tension)" : "(Kéo)", size: 6.5, color: "#4a5866" });
-  items.push({ t: "text", x: R - 2, y: B - 2, s: lang === "en" ? "(Compression)" : "(Nén)", size: 6.5, anchor: "end", color: "#4a5866" });
+  if (!demand) items.push({ t: "text", x: L + 2, y: B - 2, s: lang === "en" ? "(Tension)" : "(Kéo)", size: 6.5, color: "#4a5866" });
+  if (!demand) items.push({ t: "text", x: R - 2, y: B - 2, s: lang === "en" ? "(Compression)" : "(Nén)", size: 6.5, anchor: "end", color: "#4a5866" });
   return { w: W, h: H, items };
 }
 

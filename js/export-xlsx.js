@@ -206,3 +206,51 @@ export async function exportXlsx(r, info, lang = "vi") {
   const buf = await wb.xlsx.writeBuffer();
   return new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
+
+// Snapshot of the nonlinear solution. Keep numeric cells for downstream checks.
+export async function export5574(r, view, lang) {
+  const wb = new window.ExcelJS.Workbook();
+  const pageSetup = { paperSize:9, orientation:"portrait", fitToPage:true, fitToWidth:1, fitToHeight:0 };
+  const ws = wb.addWorksheet("TCVN 5574", { pageSetup });
+  const mn = wb.addWorksheet("N-M", { pageSetup, views:[{ state:"frozen", ySplit:1 }] });
+  ws.columns = [7, 48, 16, 12, 19].map(width => ({ width }));
+  mn.columns = [19, 19, 20, 20].map(width => ({ width }));
+  const header = (sheet, cells) => {
+    const row = sheet.addRow(cells);
+    row.eachCell(cell => {
+      cell.font = { bold:true, color:{argb:BLUE} };
+      cell.fill = { type:"pattern", pattern:"solid", fgColor:{argb:"FFE4EBF3"} };
+      cell.border = border;
+    });
+    return row;
+  };
+  const line = (text, height = 20, bold = false) => {
+    const row = ws.addRow([text]);
+    ws.mergeCells(row.number, 1, row.number, 5);
+    row.height = height;
+    row.getCell(1).alignment = { vertical:"middle", wrapText:true };
+    row.getCell(1).font = { bold, color:{argb:BLUE} };
+  };
+  line(view.title + " · " + view.subtitle, 24, true);
+  for (const [key,value] of view.meta) line(key + " — " + value);
+  line(lang === "en" ? "Fixed results. Change inputs and recalculate in the app."
+    : "Bảng kết quả tĩnh. Thay đổi dữ liệu và tính lại trong ứng dụng.");
+  header(ws, texts(lang).th);
+  for (const [label, rows] of view.groups) {
+    line(label, 20, true);
+    rows.forEach(([name,sym,unit,value,dec=2],i) => {
+      const row = ws.addRow([i+1, name, plain(sym), unit, value ?? "—"]);
+      row.getCell(5).numFmt = numFmt(dec);
+      row.eachCell(cell => { cell.border = border; });
+    });
+  }
+  line(view.status, 22, true);
+  line(view.note, 50);
+  header(mn, ["N (kN)", "M (kN·m)", "ε top (‰)", "ε bottom (‰)"]);
+  for (const {N,M,top,bottom} of r.mn.points) {
+    mn.addRow([N,M,top*1000,bottom*1000]).eachCell(cell => { cell.numFmt = numFmt(4); });
+  }
+  return new Blob([await wb.xlsx.writeBuffer()], {
+    type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  });
+}

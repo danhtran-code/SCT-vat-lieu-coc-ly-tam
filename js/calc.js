@@ -43,7 +43,7 @@ export function ecAIJ(fcu) {
   return 33500 * 1 * 0.95 * (25 / 24) ** 2 * (fcu / 60) ** (1 / 3);
 }
 
-export function calculate(input) {
+export function geometry(input) {
   const p = { ...DEFAULTS, ...input };
   const errors = [];
   const cls = p.cls;
@@ -72,6 +72,16 @@ export function calculate(input) {
   const dP = pick(p.dpc, tab.d, "đường kính thép Øpc");
   const t = tP.v, Dp = DpP.v, N1 = N1P.v, dpc = dP.v;
 
+  const Di = Do - 2 * t;
+  const d = Do - t;
+
+  if (!errors.length && (!(t > 0) || !(Di > 0))) errors.push("Chiều dày thành t phải > 0 và nhỏ hơn Do/2.");
+  if (!errors.length && (Dp >= Do || Dp <= Di)) errors.push("Đường kính vòng thép Dp phải nằm giữa Di và Do.");
+  return { p, errors, cls, Do, t, Di, d, Dp, N1, dpc, src: { t: tP.src, Dp: DpP.src, N1: N1P.src, dpc: dP.src } };
+}
+
+export function calculate(input) {
+  const { p, errors, cls, Do, t, Di, d, Dp, N1, dpc, src } = geometry(input);
   const std = {
     sce: SCE_STD[cls],
     ratio: MU_RATIO[cls],
@@ -79,9 +89,6 @@ export function calculate(input) {
     Q: lookup(Q_STD, cls, Do),
   };
   std.Mu = std.Mcr === null ? null : std.ratio * std.Mcr;
-
-  const Di = Do - 2 * t;
-  const d = Do - t;
 
   // ---------------------------------------------------------------- vật liệu
   const fcu = num(p.fcu);
@@ -92,8 +99,6 @@ export function calculate(input) {
   const eps_s = num(p.eps_s), psi = num(p.psi);
   const fpu = num(p.fpu), fpy = num(p.fpy), Ep = num(p.Ep), k = num(p.k);
 
-  if (!errors.length && (!(t > 0) || !(Di > 0))) errors.push("Chiều dày thành t phải > 0 và nhỏ hơn Do/2.");
-  if (!errors.length && (Dp >= Do || Dp <= Di)) errors.push("Đường kính vòng thép Dp phải nằm giữa Di và Do.");
   if (!(fcu > 0)) errors.push("Cường độ bê tông σcu phải > 0.");
 
   // ---------------------------------------------------------------- hình học
@@ -132,7 +137,7 @@ export function calculate(input) {
   const Qs = ((2 * t * I) / So) * 0.5 * Math.sqrt((sce + 2 * phi * st) ** 2 - sce ** 2) / 1000;
 
   const base = {
-    p, cls, Do, t, Di, d, Dp, N1, dpc, src: { t: tP.src, Dp: DpP.src, N1: N1P.src, dpc: dP.src },
+    p, cls, Do, t, Di, d, Dp, N1, dpc, src,
     fcu, sbt, st, Ec, EcAuto, eps_s, psi, fpu, fpy, Ep, k,
     ro, ri, r, rp, Ao, Ap, Ac, n, Ie, Ze,
     spi, spt, scpt, dsr, dspsi, spe, sce, sceDev,

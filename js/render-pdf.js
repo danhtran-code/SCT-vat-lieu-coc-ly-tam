@@ -111,7 +111,7 @@ class Rich {
 }
 
 // ------------------------------------------------------------------ dựng PDF
-export async function reportToPdf(blocks, { base = "./", header = "", footerLeft = "", lang = "vi" } = {}) {
+export async function reportToPdf(blocks, { base = "./", header = "", footerLeft = "", lang = "vi", standard = "TCVN 7888:2014" } = {}) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
   const fonts = await loadFonts(base);
@@ -285,7 +285,7 @@ export async function reportToPdf(blocks, { base = "./", header = "", footerLeft
     R.font(false, true, 7.5);
     doc.setTextColor(110, 120, 130);
     doc.text(header, PAGE.l, 11);
-    doc.text("TCVN 7888:2014", PAGE.w - PAGE.r, 11, { align: "right" });
+    doc.text(standard, PAGE.w - PAGE.r, 11, { align: "right" });
     doc.setDrawColor(190, 200, 210); doc.setLineWidth(0.2);
     doc.line(PAGE.l, 12.5, PAGE.w - PAGE.r, 12.5);
     doc.line(PAGE.l, PAGE.h - 11, PAGE.w - PAGE.r, PAGE.h - 11);
