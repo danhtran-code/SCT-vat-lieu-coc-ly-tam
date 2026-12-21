@@ -148,6 +148,14 @@
           <option value="custom">Nhập theo hồ sơ</option>
         </select>
       </label>
+      <label id="custom-pile" hidden>Chủng loại cọc theo hồ sơ · Phụ lục B
+        <select name="customPile">
+          <option value="">Chọn chủng loại</option>
+          <option value="PC">PC · α = 4</option>
+          <option value="PHC">PHC · α = 3,5</option>
+          <option value="NPH">NPH · α = 3,5</option>
+        </select>
+      </label>
       <div class="grid2">
         <label>Cường độ nén σ<sub>cu</sub> (MPa)<input name="fcu" type="number" step="any" min="0"></label>
         <label>Module đàn hồi E<sub>c</sub> (MPa)<input name="Ec" type="number" step="any" min="0"></label>
@@ -193,7 +201,7 @@
       <div class="grid2">
         <label>Hệ số điều chỉnh M<sub>cr</sub><input name="kMcr" type="number" step="any" min="0"></label>
         <label>Hệ số điều chỉnh M<sub>u</sub><input name="kMu" type="number" step="any" min="0"></label>
-        <label>Hệ số điều chỉnh R<sub>al</sub><input name="kRa" type="number" step="any" min="0"></label>
+        <label>kRa riêng của R5 (ngoài Phụ lục B)<input name="kRa" type="number" step="any" min="0"></label>
         <label>Hệ số vật liệu thép γ<sub>m</sub> (M-N)<input name="gms" type="number" step="any" min="0"></label>
         <label>Biến dạng cực hạn ε<sub>cu</sub><input name="eps_cu" type="number" step="any" min="0"></label>
       </div>

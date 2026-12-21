@@ -12,7 +12,9 @@ assert.equal(r.mn.demand.exceedsTs,true);
 assert.ok(r.mn.demand.limit>10);
 close(r.mn.Nmin,-r.Ap*r.fpu/r.p.gms/1000);
 assert.equal(r.mn.points[0].M,0);
-for(const pt of r.mn.points.slice(1))close(sectionForces(pt.x,r,r.p).N,pt.N);
+// x = null ở điểm cuối nghĩa là x → ∞ (nén đều, M = 0)
+for(const pt of r.mn.points.slice(1))close(sectionForces(pt.x ?? Infinity,r,r.p).N,pt.N);
+assert.equal(r.mn.points.at(-1).M,0);
 assert.equal(calculate({r5N:r.mn.Nmin-1}).mn.demand.limit,null);
 assert.equal(calculate({r5N:r.mn.Nmin}).mn.demand.limit,0);
 assert.throws(()=>loadRows({MEd:-1}));

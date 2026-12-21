@@ -158,6 +158,9 @@ export function r5Tension(r,lang="vi") {
   const note=en?"Negative N denotes tension. The extension beyond −Ts uses the R5 steel law. It is not an allowable tensile load under TCVN 7888. Verify anchorage and joints separately."
     :"N âm là kéo. Đoạn sau −Ts dùng quan hệ ứng suất của thép R5. Nmin không phải tải kéo cho phép theo TCVN 7888. Kiểm tra riêng neo và mối nối.";
   const lines=[{t:"note",s:note},{t:"eq",lines:["N_{min} = −A_{p}·σ_{pu}/(1000·γ_{m}) = "+fmt(r.mn.Nmin)+" kN"]}];
+  if (r.mn.originalMax != null) lines.push({t:"note",s:en
+    ?`Compression end: the curve continues from the last point of the original sheet (AB39, N = ${fmt(r.mn.originalMax,1)} kN) to N_{0} = ${fmt(r.mn.Nmax,1)} kN as x tends to infinity (uniform compression, M = 0).`
+    :`Đầu nén: đường cong nối tiếp từ điểm cuối của bảng tính gốc (AB39, N = ${fmt(r.mn.originalMax,1)} kN) tới N_{0} = ${fmt(r.mn.Nmax,1)} kN khi x tiến tới vô cùng (nén đều, M = 0).`});
   if(d){
     const label=d.limit==null?(en?"Outside N range":"Ngoài miền N"):d.M>d.limit?(en?"Moment exceeded":"Vượt M"):(en?"Inside curve":"Trong đường bao");
     const axial=d.exceedsTs?(en?"Beyond −Ts":"Vượt mốc −Ts"):"—";

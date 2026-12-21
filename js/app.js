@@ -14,7 +14,7 @@ import { report5574 } from "./view5574.js";
 import { concrete, pcSteel, jis, cylinder, migrateMaterials } from "./materials.js";
 
 const DEFAULTS = { ...R5_DEFAULTS, ...VN_DEFAULTS, mixType:"PHC", jisType:"D" };
-const TEXT_KEYS = new Set(["cls","pcGrade","mixType","jisType"]);
+const TEXT_KEYS = new Set(["cls","pcGrade","mixType","customPile","jisType"]);
 const STORE = "sct-coc-ly-tam.v1";
 const OPTIONAL = new Set(["t", "Dp", "N1", "dpc", "Ec"]);
 const INFO_DEFAULTS = { company: "Công ty CP Đầu tư Phan Vũ", project: "", pile: "", author: "", checker: "", date: "" };
@@ -40,6 +40,7 @@ fields.pcGrade.add(new Option("Nhập theo hồ sơ","custom"));
 
 function syncR5() {
   const mix = fields.mixType.value, grade = fields.jisType.value;
+  $("#custom-pile").hidden = mix !== "custom";
   const props = { fcu:cylinder[mix], ...jis[grade] };
   for (const key of ["fcu","fpy","fpu"]) {
     fields[key].readOnly = props[key] !== undefined;
@@ -269,6 +270,7 @@ function render() {
     card("R_{al}", "Nén dọc trục dài hạn", r.Ral, "kN"),
     card("P_{max}", "Tải thi công lớn nhất", r.Pmax, "kN"),
     card("T_{s}", "Mốc mất nén trước R5", r.Ts, "kN"),
+    card("N_{0,R5}", "Nén đều · mô hình R5", r.mn.Nmax, "kN"),
     card("N_{min}", "Kéo đều · mô hình thép R5", r.mn.Nmin, "kN"),
     card("Q_{s}", "Chịu cắt", r.Qs, "kN", ch.Qs ? `<div class="k-chk">Q<sub>tc</sub> = ${fmt(r.std.Q, 1)} · ${badge(ch.Qs)}</div>` : ""),
     card("M_{cr}", "Moment kháng uốn nứt", r.Mcr, "kNm", ch.Mcr ? `<div class="k-chk">M<sub>cr,tc</sub> = ${fmt(r.std.Mcr, 1)} · ${badge(ch.Mcr)}</div>` : ""),
@@ -277,7 +279,7 @@ function render() {
   ].join("");
 
   $("#fig-sec").innerHTML = figureToSvg(sectionFigure(r));
-  $("#fig-mn").innerHTML = figureToSvg(mnFigure(r));
+  $("#fig-mn").innerHTML = figureToSvg(mnFigure(r,lang));
 
   const detail = blocks[blocks.length - 1];
   const transport = ["M1", "M2", "M3"].map((k) => ch[k]);

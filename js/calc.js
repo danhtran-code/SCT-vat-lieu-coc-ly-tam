@@ -1,5 +1,5 @@
 // Tính toán sức chịu tải vật liệu cọc bê tông ly tâm ứng lực trước theo TCVN 7888:2014.
-// Port 1:1 từ file Excel "SCTVL coc ly tam theo TCVN7888 R5 2.xlsm":
+// Mô hình gốc từ file Excel "SCTVL coc ly tam theo TCVN7888 R5 2.xlsm":
 //   - sheet "Bang tinh"  : các đại lượng hình học, ứng suất, khả năng chịu lực
 //   - sheet "M-N Curves" + macro VBA Chay_M_N_Curves (Goal Seek) : đường cong M-N cực hạn, Mu
 // Đơn vị: mm, MPa, kN, kNm (như file gốc).
@@ -9,7 +9,7 @@ import { DP, SECTION, MCR_STD, Q_STD, SCE_STD, MU_RATIO, lookup } from "./data.j
 import { cylinder, jis } from "./materials.js";
 
 export const DEFAULTS = {
-  r5N: 0, r5M: 0,
+  r5N: 0, r5M: 0, customPile: "",
   cls: "A",          // Loại cọc (cấp tải) A / AB / B / C
   Do: 400,           // Đường kính ngoài (mm)
   t: null,           // Chiều dày thành (mm) — để trống: lấy theo bảng tra
@@ -102,7 +102,12 @@ export function calculate(input) {
   const eps_s = num(p.eps_s), psi = num(p.psi);
   const fpu = num(p.fpu), fpy = num(p.fpy), Ep = num(p.Ep), k = num(p.k);
 
-  if (!(fcu > 0)) errors.push("Cường độ bê tông σcu phải > 0.");
+  // Phụ lục B chọn α theo chủng loại, không suy từ cường độ của cọc PC.
+  const pileType = p.mixType === "custom" ? p.customPile : p.mixType ?? "PHC";
+  if (!Object.hasOwn(cylinder,pileType)) errors.push("Chọn chủng loại PC, PHC hoặc NPH theo hồ sơ để xác định α.");
+  else if (!(Number.isFinite(fcu) && fcu >= cylinder[pileType]))
+    errors.push(`Cọc ${pileType} cần σcu ≥ ${cylinder[pileType]} MPa theo TCVN 7888:2014.`);
+  if (!(p.kRa>0 && p.kMu>0 && Ec>0 && Ep>0)) errors.push("Kiểm tra hệ số điều chỉnh và mô đun đàn hồi. Các giá trị phải dương.");
 
   // ---------------------------------------------------------------- hình học
   const ro = Do / 2, ri = Di / 2, r = d / 2, rp = Dp / 2;
@@ -127,10 +132,11 @@ export function calculate(input) {
   const Mcr = ((sbt + sce) * Ze) / 1e6 * num(p.kMcr);
 
   // ---------------------------------------------------------------- dọc trục
-  const alpha = fcu < 80 ? 4 : 3.5;
-  const Ral = (fcu / alpha - sce / 4) * Ao / 1000 * num(p.kRa);
+  const alpha = pileType === "PC" ? 4 : 3.5;
+  const Ral = (fcu / alpha - sce / 4) * Ao / 1000;
   const Ras = 2 * Ral;
   const Pmax = 0.8 * Ras;
+  const RalR5 = Ral * num(p.kRa); // K48 riêng của bảng tính, ngoài Phụ lục B
   const Ts = (sce * Ac) / 1000;
 
   // ---------------------------------------------------------------- cắt
@@ -144,13 +150,16 @@ export function calculate(input) {
     fcu, sbt, st, Ec, EcAuto, eps_s, psi, fpu, fpy, Ep, k,
     ro, ri, r, rp, Ao, Ap, Ac, n, Ie, Ze,
     spi, spt, scpt, dsr, dspsi, spe, sce, sceDev,
-    Mcr, alpha, Ral, Ras, Pmax, Ts, I, So, phi, Qs, std,
+    Mcr, pileType, alpha, Ral, Ras, Pmax, RalR5, Ts, I, So, phi, Qs, std,
   };
 
   // ---------------------------------------------------------------- M-N cực hạn
   if (!(p.gms>0 && fpu>0 && Ap>0 && Ts>0 && Ts<Ap*fpu/p.gms/1000 && p.eps_cu>sce/Ec))
     errors.push("Kiểm tra thép PC, hệ số γm, biến dạng và ứng suất hữu hiệu. Cần 0 < Ts < Ap·σpu/γm.");
   const mn = errors.length ? null : mnCurve(base, p);
+  if (mn && (!(mn.Nmax>0 && mn.originalMax>0 && mn.originalMax<mn.Nmax) ||
+      mn.points.some(pt=>!Number.isFinite(pt.M) || pt.M<0)))
+    errors.push("Không xác định được nhánh nén R5. Kiểm tra tiết diện, vật liệu và ứng suất trước.");
   const Mu = mn ? mn.Mu * num(p.kMu) : NaN;
   if (mn) for (const pt of mn.points) pt.M *= num(p.kMu);
 
@@ -158,9 +167,10 @@ export function calculate(input) {
     errors.push("Nhập lực dọc có dấu và trị tuyệt đối mô men không âm.");
   if (mn && !errors.length && (p.r5N || p.r5M)) {
     const N=p.r5N, M=p.r5M;
-    const x=N>mn.Nmin && N<=mn.Nmax ? solveX(N,base,p) : NaN;
-    const limit=N===mn.Nmin ? 0 : Number.isFinite(x) ? sectionForces(x,base,p).M*num(p.kMu) : null;
-    mn.demand={N,M,limit,exceedsTs:N < -Ts};
+    const x=N>mn.Nmin && N<mn.Nmax ? solveX(N,base,p) : NaN;
+    const limit=N===mn.Nmin || N===mn.Nmax ? 0 : Number.isFinite(x) ? sectionForces(x,base,p).M*num(p.kMu) : null;
+    const exceeded = Object.entries({Ral,Pmax,Ras}).filter(([,value])=>N>value).map(([key])=>key);
+    mn.demand={N,M,limit,exceedsTs:N < -Ts,exceeded};
   }
 
   // ---------------------------------------------------------------- vận chuyển
@@ -207,12 +217,15 @@ export function sectionForces(x, s, p) {
   const G61 = ((0.2 * fpu) / gm) / (0.005 + (0.2 * fpu) / EpG / gm);
   const fmax = fpu / gm;
 
+  // Khi độ cong bằng 0, tất cả thanh có cùng biến dạng. Dùng cùng luật
+  // ứng suất ở giới hạn này để tránh chia vô cực cho vô cực.
+  const uniform = x === Infinity;
   const Abar = s.Ap / NBAR;
   let Fs = 0, Ms = 0; // kN, kNmm
   const bars = [];
   for (let i = 1; i <= NBAR / 2; i++) {
     const y = (s.Dp / 2) * Math.cos((Math.PI / NBAR) * (2 * i - 1));
-    const strain = -eps_pt + (epsTop * (y + x - R)) / x;
+    const strain = -eps_pt + (uniform ? epsTop : epsTop * (y + x - R) / x);
     let f = 0;
     if (strain < 0) {
       f = strain > -e1 ? strain * EpG : Math.max(-fmax, -F61 - G61 * (-strain - e1));
@@ -239,7 +252,8 @@ export function sectionForces(x, s, p) {
   const inn = sw === 0 ? { th: 0, chord: 0, A: 0, y: 0 }
     : sw === 2 ? { th: 2 * Math.PI, chord: 0, A: Math.PI * Ri * Ri, y: 0 }
     : seg(Ri);
-  const Acomp = out.A - inn.A;
+  const Acomp = uniform ? s.Ao : out.A - inn.A;
+  if (uniform) Ms = 0; // đối xứng qua tâm
   const yc = Acomp > 0 ? (out.A * out.y - inn.A * inn.y) / Acomp : 0;
   const fc = 0.85 * s.fcu;
   const Fc = (fc * Acomp) / 1000;
@@ -267,19 +281,24 @@ export function solveX(N, s, p) {
 
 export function mnCurve(s, p) {
   const originalMin = -s.Ts;                                              // AB38
-  const Nmax = (0.85 * s.fcu * s.Ac) / 1000 - (s.spt * s.Ap) / 1000; // AB39
+  const originalMax = (0.85 * s.fcu * s.Ac) / 1000 - (s.spt * s.Ap) / 1000; // AB39
+  // AB39 là điểm lấy mẫu cuối của Excel. R5 dùng diện tích khối nén
+  // nguyên vành ở x → ∞. Nmax này độc lập với Ral, Ras của Phụ lục B.
+  const Nmax = sectionForces(Infinity,s,p).N;
   const Ns = [];
   // x → 0: compression block vanishes, all equivalent bars reach fpu/γm.
   const Nmin = -s.Ap * s.fpu / p.gms / 1000;
   const count = Nmin < originalMin ? 12 : 0;
   for (let i = 0; i < count; i++) Ns.push(Nmin + i*(originalMin-Nmin)/count);
-  for (let i = 0; i <= 3; i++) Ns.push(originalMin + (i * (0 - originalMin)) / 3);
-  for (let j = 1; j <= 12; j++) Ns.push((j * Nmax) / 12);
+  for (let i = 0; i <= 3; i++) Ns.push(originalMin * ((3-i)/3) || 0);
+  for (let j = 1; j <= 12; j++) Ns.push(originalMax * (j/12));
+  for (let j = 1; j < 12; j++) Ns.push(originalMax + (Nmax-originalMax)*(j/12));
   const points = Ns.map((N) => {
     if (N === Nmin) return { N, x:0, M:0 };
     const x = solveX(N, s, p);
     const r = Number.isFinite(x) ? sectionForces(x, s, p) : null;
     return { N, x, M: r ? r.M : NaN };
   });
-  return { Nmin, Nmax, points, originalMin, Mu: points[count+3].M };
+  points.push({N:Nmax, x:null, M:0});
+  return { Nmin, Nmax, points, originalMin, originalMax, Mu: points[count+3].M };
 }

@@ -35,12 +35,26 @@ for (const [k, v] of Object.entries(expect)) {
   const ok = close(r[k], v, 1e-6);
   if (!ok) { fail++; console.log(`SAI  ${k}: ${r[k]} ≠ ${v}`); }
 }
+// 16 điểm của Excel bắt đầu tại N = −Ts (AB38); trước/sau đó là phần nối dài tới trục hoành
+const i0 = r.mn.points.findIndex((pt) => close(pt.N, mnExcel[0][0], 1e-9));
+if (i0 < 0) { fail++; console.log("SAI  không tìm thấy điểm N = −Ts trên đường cong"); }
 mnExcel.forEach(([N, M], i) => {
-  const pt = r.mn.points.slice(-16)[i];
+  const pt = r.mn.points[i0 + i] ?? { N: NaN, M: NaN };
   const okN = close(pt.N, N, 1e-9);
   const okM = close(pt.M, M, 1e-5); // Goal Seek của Excel dừng ở |ΣF − N| ≈ 1e-6
   if (!okN || !okM) { fail++; console.log(`SAI  M-N #${i}: N=${pt.N} M=${pt.M} ≠ (${N}, ${M})`); }
 });
+// Đường cong phải chạm trục hoành (M = 0) ở cả đầu kéo và đầu nén, N tăng dần
+{
+  const pts = r.mn.points, first = pts[0], lastPt = pts[pts.length - 1];
+  if (first.M !== 0 || first.N !== r.mn.Nmin) { fail++; console.log(`SAI  đầu kéo không chạm trục: N=${first.N} M=${first.M}`); }
+  if (lastPt.M !== 0 || lastPt.N !== r.mn.Nmax) { fail++; console.log(`SAI  đầu nén không chạm trục: N=${lastPt.N} M=${lastPt.M}`); }
+  if (pts.some((pt, i) => i && !(pt.N > pts[i - 1].N))) { fail++; console.log("SAI  N không tăng dần"); }
+  if (pts.some((pt) => !(pt.M >= 0))) { fail++; console.log("SAI  có điểm M âm hoặc NaN"); }
+  // M giảm dần về 0 ở hai đầu (không nhảy đột ngột): hai điểm sát đầu nén nhỏ hơn đỉnh nhiều
+  const Mpeak = Math.max(...pts.map((pt) => pt.M));
+  if (!(pts[pts.length - 2].M < 0.1 * Mpeak)) { fail++; console.log(`SAI  nhánh nén rơi đột ngột về 0 (M áp chót = ${pts[pts.length - 2].M})`); }
+}
 console.log(`Kiểm tra checks: Mcr/Mcr_tc=${r.checks.Mcr.ratio.toFixed(4)} Mu/Mcr=${r.checks.Mu.ratio.toFixed(4)} Qs/Q_tc=${r.checks.Qs.ratio.toFixed(4)}`);
 if (r.errors.length) { fail++; console.log("Lỗi:", r.errors); }
 
