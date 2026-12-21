@@ -61,7 +61,7 @@
         <legend>Bê tông nặng · TCVN 5574</legend>
         <div class="grid2">
           <label>Cấp độ bền<select name="B"></select></label>
-          <label>Hệ số áp dụng cho R<sub>b</sub><input name="gammaB" type="number" min="0" max="1" step="any" required></label>
+          <label>Hệ số chung Rb, Rbt ngoài γb1<input name="gammaB" type="number" min="0" max="1" step="any" required></label>
           <label>R<sub>b</sub> dùng tính (MPa)<input name="Rb" readonly></label>
           <label>R<sub>bt</sub> bảng 7 (MPa)<input id="rbt" readonly></label>
         </div>
@@ -78,17 +78,56 @@
           <label id="es-edit">E<sub>s</sub> theo hồ sơ (MPa)<input name="Es" type="number" step="any" min="0"></label>
           <label>σ<sub>sp</sub> sau hao tổn (MPa)<input name="sp" type="number" step="any" required min="0"></label>
         </div>
+        <p class="hint" id="effective"></p>
         <p class="hint" id="pc-ref"></p>
         <p class="hint">σ<sub>sp</sub> là ứng suất theo giai đoạn tính. Kiểm tra giá trị ví dụ 850 MPa theo hồ sơ căng và hao tổn.</p>
       </fieldset>
-      <fieldset>
-        <legend>Nội lực tính toán</legend>
+      <fieldset><legend>Hao tổn · Căng trên bệ</legend>
         <div class="grid2">
-          <label>N nén (kN)<input name="NEd" type="number" step="any" required min="0"></label>
-          <label>|M| (kN·m)<input name="MEd" type="number" step="any" required min="0"></label>
+          <label>Rbp truyền lực (MPa)<input name="Rbp" type="number" step="any" min="0"></label>
+          <label>Ứng suất khi thêm tải<select name="transfer"><option value="0.7">Tăng</option><option value="0.9">Không tăng</option></select></label>
+          <label>σ ban đầu (MPa)<input type="number" min="0" step="any" name="jack"></label>
+          <label>Chùng Δσ₁ (MPa)<input type="number" min="0" step="any" name="relax"></label>
+          <label>Chênh nhiệt (°C)<input type="number" min="0" step="any" name="temp"></label>
+          <label>Khuôn Δσ₃ (MPa)<input type="number" min="0" step="any" name="bed"></label>
+          <label>Trượt neo (mm)<input type="number" min="0" step="any" name="slip"></label>
+          <label>Chiều dài căng (mm)<input type="number" min="0" step="any" name="spanPC"></label>
+          <label>φ từ biến, Bảng 11<input type="number" min="0" step="any" name="creep"></label>
+          <label>Nén RC thủ công (MPa)<input type="number" min="0" step="any" name="rcLoss"></label><label>Dưỡng hộ<select name="heat"><option value="0">Thường</option><option value="1">Gia nhiệt áp suất khí quyển</option></select></label>
+        </div><p class="hint">Để trống σ ban đầu để dùng σsp đã nhập và nén RC theo hồ sơ. Khi nhập σ ban đầu, bỏ qua hai ô thủ công. Nhập chùng và khuôn từ hồ sơ. Riêng thanh hoặc dây TCVN căng cơ học, bỏ trống chùng để dùng (207) hoặc (209). Chỉ xét truyền lực đúng tâm, không mô men.</p></fieldset>
+      <fieldset>
+        <legend>PRC · Thép dọc không căng</legend>
+        <div class="grid2">
+          <label>Số thanh (0 nếu PHC)<input name="ns" type="number" min="0" max="300" step="1"></label>
+          <label>Ø thanh (mm)<input name="ds" type="number" min="6" step="1"></label>
+          <label>Ø vòng (mm)<input name="Ds" type="number" step="any" placeholder="Theo vòng PC"></label>
+          <label>Mác thép<select name="grade"><option value="300">CB300-V</option><option value="400">CB400-V</option></select></label>
         </div>
-        <p class="hint">Dùng cùng tổ hợp tải, đã xét lệch tâm và ảnh hưởng bậc hai. Uốn một phương với một thanh ở biên nén trên.</p>
+        <label>Thanh ở đỉnh phía nén<select name="phase"><option value="1">Thép thường</option><option value="0">Thép PC</option></select></label>
+        <p class="hint">Hai vòng đều, lệch nửa bước của vòng không có thanh ở đỉnh. Chỉ nhập thép có đủ neo tại tiết diện xét. Kiểm tra riêng khoảng hở, lớp bảo vệ và hướng uốn.</p>
+        <button type="button" class="btn ghost" id="sample-prc">Nạp PRC D1100 · 22 PC + 22Ø16</button>
+        <p class="hint">Thay cấu tạo chung và đặt lại tab 5574. Ví dụ giả định B60, σsp 850 MPa, b = 280 và h₀ = 800 mm. Giới hạn nứt 0,2/0,1 mm để minh họa. Nạp mẫu sẽ đặt mọi tổ hợp về 0.</p>
       </fieldset>
+      <div class="load-intro" id="load-intro">
+        <strong>Tổ hợp tải trọng</strong>
+        <p class="hint">N nén và |Q| tính bằng kN, |M| bằng kN·m. Nhập nội lực đã tổ hợp, kể cả lệch tâm và hiệu ứng bậc hai. Ô trống tính bằng 0. Dòng toàn 0 được bỏ qua.</p>
+        <button id="clear-loads" class="load-add" type="button">Đặt tất cả tải về 0</button>
+      </div>
+      <div id="load-groups"></div>
+      <p class="hint">TTGH II ghép tải toàn phần và duy trì cùng chiều uốn trên một dòng. Để trống cả hai ô duy trì nếu phần duy trì bằng 0.</p>
+      <fieldset><legend>Giới hạn nứt</legend>
+        <div class="grid2">
+          <label>Giới hạn ngắn (mm)<input type="number" min="0" step="any" name="wS"></label>
+          <label>Giới hạn dài (mm)<input type="number" min="0" step="any" name="wD"></label><label>Bề mặt PC<select name="bond"><option value="0.5">Gân / cáp</option><option value="0.8">Trơn</option></select></label>
+        </div><p class="hint">Hai tổ hợp cùng chiều uốn. Tự xác nhận giới hạn theo Bảng 17, môi trường và hồ sơ. Nhập 0 để yêu cầu không nứt với tải theo 9.3.1.3.</p></fieldset>
+      <fieldset><legend>Lực cắt · N–Q</legend>
+        <div class="grid2">
+          <label>b quy đổi (mm)<input type="number" min="0" step="any" name="bw"></label>
+          <label>h₀ quy đổi (mm)<input type="number" min="0" step="any" name="hwork"></label>
+          <label>Bước đai (mm)<input type="number" min="0" step="any" name="sw"></label>
+          <label>Asw hữu hiệu (mm²)<input type="number" min="0" step="any" name="Asw"></label>
+          <label>Rsw (MPa)<input type="number" min="0" step="any" name="Rsw"></label>
+        </div><p class="hint">Chỉ nhập b, h₀ đã có căn cứ cho vành khăn. Áp dụng (93) cách gối ≥ 2,5h₀. Chỉ nhập Asw khi đã xác nhận cấu tạo theo 10.3 và nhánh hữu hiệu. Thiếu dữ liệu đai sẽ bỏ Qsw.</p></fieldset>
     </div>
     <div id="r5-inputs">
     <fieldset>
@@ -176,14 +215,17 @@
       <button class="tab" data-tab="rep" role="tab" type="button">Xem trước báo cáo</button>
     </nav>
     <div id="tab-res" class="tabpane">
-      <p id="vn-scope" class="warn" hidden>TCVN 5574:2018 · Điều 9.2.4 · Sức kháng tiết diện khi chịu tải ngắn hạn. Chưa xét ổn định, nứt, cắt và sức chịu tải đất nền.</p>
+      <p class="warn" id="r5-rc" hidden>Đang dùng hình học có thép thường ở tab 5574. R5 chỉ xét thép PC. Kiểm tra lại cấu tạo trước khi sử dụng.</p>
+      <p id="vn-scope" class="warn" hidden>TCVN 5574:2018 · Kiểm tra tiết diện. Xem giả thiết và giới hạn ở từng mục. Chưa xét ổn định và đất nền. <a href="phc1100.html" target="_blank" rel="noopener">Ví dụ PHC-C1100</a> · <a href="prc1100.html" target="_blank" rel="noopener">Ví dụ PRC Ø1100</a></p>
+      <button type="button" id="jump-loads" class="load-add" hidden>Nhập tổ hợp tải trọng</button>
+      <div id="load-output" hidden></div>
       <div id="kpis" class="kpis"></div>
       <div class="figs">
         <div class="figbox"><div id="fig-sec"></div></div>
         <div class="figbox wide"><div id="fig-mn"></div></div>
       </div>
       <div id="detail"></div>
-      <button type="button" class="btn ghost" id="btn-csv" hidden>Tải 101 điểm N–M (.csv)</button>
+      <button type="button" class="btn ghost" id="btn-csv" hidden>Tải các đường M–N và N–Q (.csv)</button>
     </div>
     <div id="tab-rep" class="tabpane" hidden>
       <div id="report" class="report"></div>

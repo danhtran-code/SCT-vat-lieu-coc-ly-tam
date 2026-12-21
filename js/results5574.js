@@ -1,0 +1,129 @@
+import {fmt} from "./fmt.js";
+import {interaction} from "./figures.js";
+
+export function results(r,tr){
+  const {p,extra:e,pre}=r;
+  const series=[],rows=[],notes=[];
+  const short=tr("ngắn hạn","short term"),long=tr("dài hạn","long term");
+  const add=(id,label,points,color,demands=[])=>series.push({id,label,points,color,demands});
+  const ultimate=id=>e.strength.filter(c=>c.id===id);
+  const service=total=>e.serviceCases.filter(c=>total?c.total:c.sustained)
+    .map(c=>({code:c.code,N:total?c.NS:c.ND,M:total?c.MS:c.MD}));
+  add("I-S","TTGH I · "+short,r.mn.points,"#075586",ultimate("IS"));
+  add("I-L","TTGH I · "+long,r.longPoints,"#b45119",ultimate("IL"));
+  if(e.cr){
+    add("II-S",tr("Hình thành nứt · ","Cracking · ")+short,e.cr,"#188063",service(true));
+    add("II-L",tr("Hình thành nứt · ","Cracking · ")+long,e.cr,"#754493",service(false));
+  }
+  const combinationRows=[];
+  const pass=tr("Đạt","Pass"),fail=tr("Vượt","Exceeds"),missing=tr("Chưa đủ dữ liệu","Incomplete");
+  for(const c of e.strength){
+    const {code,N,M,Q,limit,max,shearLimit:v}=c;
+    const moment=N>max?tr("Vượt N","N exceeded"):!limit?missing:M>limit.M?tr("Vượt M","M exceeded"):pass;
+    const shear=!Q?"—":!v?tr("Thiếu b, h₀ hoặc ngoài miền","Missing b, h₀ or out of range")
+      :Q>v.capacity?tr("Vượt Q","Q exceeded"):tr("Có điều kiện","Conditional");
+    combinationRows.push([code,fmt(N),fmt(M),fmt(limit?.M),moment,fmt(Q),fmt(Q?v?.capacity:null),shear]);
+    if(Q&&v){
+      row(code+" · φn","—",v.phi,null,3);
+      row(code+" · Qb,1","kN",v.concrete);
+      row(code+" · Qsw,1","kN",v.steel);
+      row(code+" · (88)","kN",v.strip);
+    }
+  }
+  const serviceRows=[];
+  for(const c of e.serviceCases){
+    for(const total of [true,false]){
+      if(!(total?c.total:c.sustained))continue;
+      const state=total?c.full:c.sust,M=total?c.MS:c.MD,N=total?c.NS:c.ND;
+      const w=total?c.ws:c.wd,allow=total?p.wS:p.wD;
+      const crack=!state?tr("Ngoài miền","Out of range"):M>state.limit?tr("Nứt","Cracked"):tr("Chưa nứt","Uncracked");
+      const verdict=!state?missing:allow===0?(M>state.limit?fail:pass):allow==null?tr("Thiếu [a]","No [a]"):w==null?missing:w>allow?fail:pass;
+      serviceRows.push([c.code+(total?" S":" L"),fmt(N),fmt(M),fmt(state?.limit),crack,fmt(w,4),fmt(allow,4),verdict]);
+    }
+    if(c.total){
+      row(c.code+" · a1","mm",c.wd,null,4);
+      row(c.code+" · a2","mm",c.full?.w,null,4);
+      row(c.code+" · a3","mm",c.sust?.w,null,4);
+    }
+  }
+  function row(label,unit,value,limit,dec=2,override=null){
+    const result=override??(value==null||limit==null?"—":value<=limit?pass:fail);
+    rows.push([label,unit,fmt(value,dec),fmt(limit,dec),result]);
+  }
+  const tables=[];
+  function section(title,head,values){
+    if(!values.length)return;
+    tables.push({t:"h1",s:title},{t:"table",head,cols:[14,17,17,18,21,16,17,25],align:["c","r","r","r","c","r","r","c"],small:true,rows:values.map(cells=>({cells}))});
+  }
+  section(tr("TTGH I · Nén, uốn và cắt","ULS · Compression, bending and shear"),
+    [tr("Mã","ID"),"N (kN)","M (kN·m)","Mu (kN·m)","N–M","Q (kN)","Qu (kN)","N–Q"],combinationRows);
+  section(tr("TTGH II · Nứt ngắn hạn (S) và dài hạn (L)","SLS · Short (S) and long-term (L) cracking"),
+    [tr("Mã","ID"),"N (kN)","M (kN·m)","Mcrc (kN·m)",tr("Nứt","Crack"),"a (mm)","[a] (mm)",tr("Kết quả","Result")],serviceRows);
+  notes.push(tr("Kết quả so sánh từng điều kiện theo dữ liệu đã nhập. Xác minh các giả thiết trước khi dùng cho thiết kế. ","Each comparison is conditional on the inputs. Verify assumptions before design use. ")+
+    "Eb = "+pre.Eb+" MPa, Ared = "+fmt(pre.Ared)+" mm², Rb,L = "+fmt(.9*p.Rb)+" MPa.");
+  const loss=pre.loss;
+  if(loss){
+    row("σsp,0","MPa",p.jack);
+    loss.first.forEach((v,i)=>row("Δσ"+(i+1),"MPa",v));
+    row("Σ Δσ1…4","MPa",loss.l1);
+    row("Rbp","MPa",p.Rbp);
+    row("σbp","MPa",loss.bp,p.Rbp==null?null:p.Rbp*p.transfer);
+    if(!p.Rbp)notes.push(tr("Thiếu Rbp để kiểm tra truyền lực theo 9.1.11.","Supply Rbp for transfer verification under 9.1.11."));
+    row("Δσ5","MPa",loss.shrink);
+    row("Δσ6","MPa",loss.flow);
+    row(tr("Tổng hao tổn ≥ 100","Total losses ≥ 100"),"MPa",loss.total);
+    notes.push(tr("Căng trên bệ, truyền đúng tâm, một nhóm. ","Pretensioned, concentric transfer, one group. ")+
+      "Δt = "+p.temp+" °C, ΔL/L = "+p.slip+"/"+p.spanPC+" mm, φ = "+p.creep+", k = "+(p.heat?.85:1)+". (211), (213), (215)–(220).");
+  }
+  if(!loss)notes.push(tr("Dùng σsp do người dùng cung cấp sau hao tổn. Chưa kiểm tra truyền lực.","Effective prestress supplied directly. Transfer not checked."));
+  row("σsp","MPa",pre.sp);
+  row("P","kN",pre.P/1000);
+  if(r.As)row("σRC","MPa",pre.rc);
+  if(pre.missingRC)notes.push(tr("Thiếu ứng suất nén trong RC do co ngót, từ biến. Tạm lấy 0 MPa. Xác nhận theo 9.1.10.","RC compression due to shrinkage and creep missing. Assumed zero. Verify 9.1.10."));
+  notes.push(tr("S và L lần lượt là ngắn và dài hạn. TTGH I dùng γb1 = 1 và 0,9. TTGH II dùng chung ngưỡng hình thành nứt theo 6.1.4.6, 9.3.2.2.5 khi cùng ứng suất trước. Hai đường trùng nhau. Chấm là nội lực đã nhập.",
+    "S and L denote short and long term. ULS uses γb1 = 1 and 0.9. The two crack initiation curves coincide for equal prestress per 6.1.4.6 and 9.3.2.2.5. Dots are entered actions."));
+  notes.push(tr("Nứt thẳng góc theo (156), (157), (166), (174), (175), (245). Tiết diện nứt bỏ bê tông kéo. Lấy lớn nhất theo từng thanh với diện tích tổng thép kéo và đường kính riêng. Đây là giả thiết cho thép hỗn hợp. Kiểm tra giới hạn theo hồ sơ và Bảng 17. Dấu gạch ngang là thiếu dữ liệu hoặc ngoài miền tính. Chưa kiểm tra nứt xiên.",
+    "Normal cracks per (156), (157), (166), (174), (175), (245). Cracked section excludes tensile concrete. Mixed bars use maximum width with total tensile steel area and individual diameters, an assumption. Verify limits per Table 17 and project data. Dash means unavailable or outside the model. Inclined cracks excluded.")+" φ2,PC = "+p.bond+".");
+  const shortGroups=new Map();
+  for(const c of e.serviceCases.filter(c=>c.total)){
+    if(!shortGroups.has(c.curve))shortGroups.set(c.curve,[]);
+    shortGroups.get(c.curve).push({code:c.code,N:c.NS,M:c.MS});
+  }
+  if(!shortGroups.size)shortGroups.set(e.widthShort,[]);
+  for(const [curve,demands] of shortGroups){
+    if(curve?.length>1){
+      const id=shortGroups.size>1?"W-S-"+demands[0].code:"W-S";
+      add(id,"a ≤ "+p.wS+" mm · "+short,curve,"#ae2861",demands);
+    }
+  }
+  if(e.widthLong?.length>1)add("W-L","a ≤ "+p.wD+" mm · "+long,e.widthLong,"#49516f",service(false));
+  if(p.wS!=null||p.wD!=null)notes.push(tr(
+    "W là đường giới hạn bề rộng nứt tính gần đúng theo bước N. W-S giữ cố định tổ hợp duy trì, W-L xét tải dài hạn. Dừng đường khi ứng suất thép vượt miền tính trước khi đạt giới hạn nứt. Không dùng đường W thay kiểm tra độ bền.",
+    "W is a sampled crack width boundary. W-S holds the sustained combination fixed. W-L uses sustained loading. A curve stops if the steel stress limit governs first. Check strength separately."));
+  for(const [id,model,label,color] of [["Q-S",e.qs,short,"#075586"],["Q-L",e.ql,long,"#b45119"]]){
+    const demands=ultimate(id==="Q-S"?"IS":"IL").filter(c=>c.Q).map(c=>({N:c.N,capacity:c.Q,code:c.code}));
+    if(model)add(id,"N–Q · "+label,model.points,color,demands);
+    if(model&&!model.use)notes.push(id+tr(" · Không tính đóng góp của đai."," · No transverse steel contribution."));
+  }
+  notes.push(tr("Cắt theo (88), (93)–(96), (98) và 8.1.3.3.2. Chỉ xét cách gối ≥ 2,5h0. Cần xác nhận b, h0 quy đổi, cấu tạo 10.3 và đai hữu hiệu cho vành khăn. Qsw = 0 nếu thiếu dữ liệu hoặc không đạt (96). Chưa kiểm tra mô men trên tiết diện nghiêng.",
+    "Shear per (88), (93)–(96), (98) and 8.1.3.3.2 at ≥ 2.5h0 from supports. Verify effective annular dimensions, links and detailing per 10.3. No link credit if incomplete or (96) fails. Inclined section bending excluded.")+
+    " b/h0 = "+fmt(p.bw)+"/"+fmt(p.hwork)+" mm, Asw = "+fmt(p.Asw)+" mm², sw = "+fmt(p.sw)+" mm, Rsw = "+fmt(p.Rsw)+" MPa.");
+  const head=[tr("Đại lượng","Quantity"),tr("Đơn vị","Unit"),tr("Giá trị","Value"),tr("Giới hạn","Limit"),tr("Kết quả","Result")];
+  const blocks=[{t:"pagebreak"},...tables,{t:"h1",s:tr("Tổng hợp kiểm tra tiết diện","Section checks")},
+    {t:"table",head,cols:[42,16,22,22,22],align:["l","c","r","r","c"],small:true,rows:rows.map(cells=>({cells}))},
+    {t:"pagebreak"},{t:"h1",s:tr("Giả thiết và giới hạn","Assumptions and scope")},...notes.map(s=>({t:"note",s}))];
+  const charts=[];
+  const plot=group=>charts.push({t:"fig",fig:interaction(group),width:155,
+    caption:group.length>2?tr("N–M · I sức kháng, II hình thành nứt · S ngắn hạn, L dài hạn (hai đường II trùng nhau)",
+      "N–M · I strength, II cracking · S short term, L long term (II curves coincide)")
+      :group.map(s=>s.id+" · "+s.label).join(" / ")});
+  for(const q of [false,true]){
+    const group=series.filter(s=>s.id.startsWith("Q")===q&&!s.id.startsWith("W"));
+    if(!group.length)continue;
+    plot(group);
+    for(const s of group)plot([s]);
+  }
+  for(const s of series.filter(s=>s.id.startsWith("W")))plot([s]);
+  blocks.push({t:"pagebreak"},...charts);
+  return {series,head,rows,notes,blocks,tables,charts};
+}

@@ -1,3 +1,4 @@
+import {figureToSvg} from "./figures.js";
 // Xuất file Excel (ExcelJS): bảng tính có công thức như sheet "Bang tinh" của file gốc,
 // bảng tổng hợp kết quả và bảng đường cong M-N.
 import { GROUPS, COEFS, STD_ROWS, getVal, unitText } from "./rows.js";
@@ -211,10 +212,6 @@ export async function exportXlsx(r, info, lang = "vi") {
 export async function export5574(r, view, lang) {
   const wb = new window.ExcelJS.Workbook();
   const pageSetup = { paperSize:9, orientation:"portrait", fitToPage:true, fitToWidth:1, fitToHeight:0 };
-  const ws = wb.addWorksheet("TCVN 5574", { pageSetup });
-  const mn = wb.addWorksheet("N-M", { pageSetup, views:[{ state:"frozen", ySplit:1 }] });
-  ws.columns = [7, 48, 16, 12, 19].map(width => ({ width }));
-  mn.columns = [19, 19, 20, 20].map(width => ({ width }));
   const header = (sheet, cells) => {
     const row = sheet.addRow(cells);
     row.eachCell(cell => {
@@ -224,33 +221,97 @@ export async function export5574(r, view, lang) {
     });
     return row;
   };
-  const line = (text, height = 20, bold = false) => {
-    const row = ws.addRow([text]);
-    ws.mergeCells(row.number, 1, row.number, 5);
-    row.height = height;
-    row.getCell(1).alignment = { vertical:"middle", wrapText:true };
-    row.getCell(1).font = { bold, color:{argb:BLUE} };
-  };
-  line(view.title + " · " + view.subtitle, 24, true);
-  for (const [key,value] of view.meta) line(key + " — " + value);
-  line(lang === "en" ? "Fixed results. Change inputs and recalculate in the app."
-    : "Bảng kết quả tĩnh. Thay đổi dữ liệu và tính lại trong ứng dụng.");
-  header(ws, texts(lang).th);
-  for (const [label, rows] of view.groups) {
-    line(label, 20, true);
-    rows.forEach(([name,sym,unit,value,dec=2],i) => {
-      const row = ws.addRow([i+1, name, plain(sym), unit, value ?? "—"]);
-      row.getCell(5).numFmt = numFmt(dec);
-      row.eachCell(cell => { cell.border = border; });
-    });
+  if (!r.designOnly) {
+    const ws = wb.addWorksheet("TCVN 5574", { pageSetup });
+    const mn = wb.addWorksheet("N-M", { pageSetup, views:[{ state:"frozen", ySplit:1 }] });
+    ws.columns = [7, 48, 16, 12, 19].map(width => ({ width }));
+    mn.columns = [19, 19, 20, 20].map(width => ({ width }));
+    const line = (text, height = 20, bold = false) => {
+      const row = ws.addRow([text]);
+      ws.mergeCells(row.number, 1, row.number, 5);
+      row.height = height;
+      row.getCell(1).alignment = { vertical:"middle", wrapText:true };
+      row.getCell(1).font = { bold, color:{argb:BLUE} };
+    };
+    line(view.title + " · " + view.subtitle, 24, true);
+    for (const [key,value] of view.meta) line(key + " — " + value);
+    line(lang === "en" ? "Fixed results. Change inputs and recalculate in the app."
+      : "Bảng kết quả tĩnh. Thay đổi dữ liệu và tính lại trong ứng dụng.");
+    header(ws, texts(lang).th);
+    for (const [label, rows] of view.groups) {
+      line(label, 20, true);
+      rows.forEach(([name,sym,unit,value,dec=2],i) => {
+        const row = ws.addRow([i+1, name, plain(sym), unit, value ?? "—"]);
+        row.getCell(5).numFmt = numFmt(dec);
+        row.eachCell(cell => { cell.border = border; });
+      });
+    }
+    const summary=wb.addWorksheet("Checks",{pageSetup});
+    summary.columns=[35,16,18,18,20].map(width=>({width}));
+    header(summary,view.summary.head);
+    for(const cells of view.summary.rows)summary.addRow(cells);
+    for(const note of view.summary.notes){
+      const row=summary.addRow([note]);
+      summary.mergeCells(row.number,1,row.number,5);
+      row.getCell(1).alignment={wrapText:true};
+      row.height=80;
+    }
+    line(view.status, 22, true);
+    line(view.note, 50);
+    header(mn, ["N (kN)", "M (kN·m)", "ε top (‰)", "ε bottom (‰)"]);
+    for (const {N,M,top,bottom} of r.mn.points) {
+      mn.addRow([N,M,top*1000,bottom*1000]).eachCell(cell => { cell.numFmt = numFmt(4); });
+    }
+    const combos = wb.addWorksheet(lang==="en"?"Combinations":"To hop",{pageSetup});
+    combos.columns=[13,15,15,15,19,14,14,28].map(width=>({width}));
+    for(const block of view.summary.tables){
+      if(block.t==="h1"){
+        const row=combos.addRow([block.s]);
+        combos.mergeCells(row.number,1,row.number,8);
+        row.font={bold:true};
+      } else {
+        header(combos,block.head.map(plain));
+        for(const row of block.rows) combos.addRow(row.cells.map(v=>/^[0-9]+(\.[0-9]+)?$/.test(v)?Number(v):v));
+      }
+    }
   }
-  line(view.status, 22, true);
-  line(view.note, 50);
-  header(mn, ["N (kN)", "M (kN·m)", "ε top (‰)", "ε bottom (‰)"]);
-  for (const {N,M,top,bottom} of r.mn.points) {
-    mn.addRow([N,M,top*1000,bottom*1000]).eachCell(cell => { cell.numFmt = numFmt(4); });
+  if (typeof document!=="undefined") {
+    const plots=wb.addWorksheet(lang==="en"?"Diagrams":"Bieu do",{pageSetup});
+    plots.getColumn(1).width=105;
+    for(const [i,chart] of view.summary.charts.entries()){
+      const start=1+i*25;
+      const cell=plots.getCell(start,1);
+      cell.value=(view.designTitle?view.designTitle+" · ":"")+chart.caption;
+      cell.font={bold:true,color:{argb:BLUE}};
+      cell.alignment={wrapText:true};
+      plots.getRow(start).height=36;
+      const id=wb.addImage({base64:await chartPNG(chart.fig),extension:"png"});
+      plots.addImage(id,{tl:{col:0,row:start},ext:{width:680,height:416}});
+      plots.getRow(start+24).addPageBreak();
+    }
+  }
+  for(const s of view.series){
+    const sheet=wb.addWorksheet(s.id,{pageSetup});
+    sheet.columns=[18,18,18,18,18].map(width=>({width}));
+    header(sheet,["N (kN)","M (kN·m)","Q (kN)","ε top (‰)","ε bottom (‰)"]);
+    for(const p of s.points)sheet.addRow([p.N,p.M??null,p.capacity??null,p.top==null?null:1000*p.top,p.bottom==null?null:1000*p.bottom]);
   }
   return new Blob([await wb.xlsx.writeBuffer()], {
     type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
   });
+}
+
+async function chartPNG(fig) {
+  const canvas=document.createElement("canvas");
+  canvas.width=fig.w*8;
+  canvas.height=fig.h*8;
+  const svg=figureToSvg(fig).replace("<svg ",`<svg width="${canvas.width}" height="${canvas.height}" `);
+  const image=new Image();
+  image.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+  await image.decode();
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="#fff";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(image,0,0);
+  return canvas.toDataURL("image/png");
 }

@@ -1,16 +1,38 @@
 import { materials5574, concrete } from "./materials.js";
+import {checks,checkDefaults,prestress} from "./checks5574.js";
 import { geometry } from "./calc.js";
 
 // mm, MPa. Compression positive for concrete and axial load, tension positive for PC.
-export function section({D,t,P,n,d,B,R,S,E,p},count=600){
- const r=D/2,h=r-t,a=Math.PI*d*d/4,A=Math.PI*t*(D-t),Ac=A-n*a
+// JIS G 3137:2020, Table 5. Nominal area per PC bar in mm².
+export const jisArea={7.1:40,9:64,10:78.5,10.7:90,11.2:100,12.6:125};
+
+// Symmetric about the bending plane. With phase 1 the PC ring is rotated
+// half a pitch, leaving a gap on the compression axis for a passive bar.
+export function section({D,t,P,n,d,B,R,S,E,p,pcArea,ns=0,ds=16,Ds=P,grade=400,phase=1},count=600){
+ const r=D/2,h=r-t,a=pcArea??Math.PI*d*d/4,A=Math.PI*t*(D-t)
+ if(!Number.isInteger(ns)||ns<0||ns>300||ns===1||!(a>0&&Number.isFinite(a)))
+   throw Error('Kiểm tra số thanh thép thường và diện tích PC.')
+ const fy=grade===300?260:grade===400?350:0
+ if(ns && (!fy||![0,1].includes(phase)||![6,8,10,12,14,16,18,20,22,25,28,32,36,40,50].includes(ds)||
+    !Number.isFinite(Ds)||Ds-ds<=2*h||Ds+ds>=D||Ds*Math.sin(Math.PI/ns)<=ds))
+   throw Error('Kiểm tra mác, đường kính, số thanh và vòng thép thường.')
+ const as=ns?Math.PI*ds*ds/4:0,As=ns*as,Ac=A-n*a-As
  if(![D,t,P,n,d,B,R,S,E,p].every(x=>Number.isFinite(x)&&x>0)||h<=0||
  P-d<=2*h||P+d>=D||!Number.isInteger(n)||n<3||n>300||P*Math.sin(Math.PI/n)<=d||Ac<=0)
  throw Error('Kiểm tra kích thước, khoảng cách thanh và các số liệu dương.')
  const u=B<=60?.0035:.0033-(B-70)*.0005/30
  if(!concrete.some(row => row.B === B)||p>=.9*S||p<E*u||S/E+.002>=.015)
  throw Error(`Ngoài phạm vi mô hình thép chỉ chịu kéo. Cần ${(E*u).toFixed(2)} ≤ σsp < ${(.9*S).toFixed(2)} MPa và Rs/Es + 0,002 < 0,015. Kiểm tra hồ sơ, không tự điều chỉnh ứng suất để vượt kiểm tra.`)
- const bars=Array.from({length:n},(_,i)=>P/2*Math.cos(2*Math.PI*i/n))
+ const offset=ns&&phase?Math.PI/n:0
+ const bars=Array.from({length:n},(_,i)=>P/2*Math.cos(2*Math.PI*i/n+offset))
+ const passive=Array.from({length:ns},(_,i)=>{
+   const angle=2*Math.PI*i/ns+(phase?0:Math.PI/ns)
+   const pitch=2*Math.PI/n
+   const gap=angle-offset-Math.round((angle-offset)/pitch)*pitch
+   if(Math.hypot((P-Ds)/2,Math.sqrt(P*Ds)*Math.sin(gap/2))<=(d+ds)/2)
+     throw Error('Thép thường chạm thép PC. Đổi vòng, số thanh hoặc hướng uốn.')
+   return {angle,y:Ds/2*Math.cos(angle)}
+ })
  function area(b,y){
    y=Math.max(-b,Math.min(b,y))
    return y*Math.sqrt(Math.max(0,b*b-y*y))+b*b*Math.asin(y/b)
@@ -24,9 +46,11 @@ export function section({D,t,P,n,d,B,R,S,E,p},count=600){
  }
  // q = bottom / top strain. Scale down if the most stretched bar governs.
  const lowest=Math.min(...bars)
+ const lowPassive=Math.min(...passive.map(b=>b.y))
  function state(q){
    const f=y=>1-(1-q)*(r-y)/D
-   const top=Math.min(u-(u-.002)*Math.max(q,0),f(lowest)<0?(.015-p/E)/-f(lowest):Infinity)
+   const cap=ns && f(lowPassive)<0 ? .025/-f(lowPassive):Infinity
+   const top=Math.min(cap,u-(u-.002)*Math.max(q,0),f(lowest)<0?(.015-p/E)/-f(lowest):Infinity)
    const concrete=y=>R*Math.max(0,Math.min(1,top*f(y)/.0015))
    let N=0,M=0
    for(const [y,da] of strips){
@@ -38,6 +62,11 @@ export function section({D,t,P,n,d,B,R,S,E,p},count=600){
      const stress=e<=e1?E*e:S*Math.min(1.1,.9+.1*(e-e1)/(.002+.1*S/E))
      const F=a*(stress+concrete(y))
      N-=F; M-=F*y
+   }
+   for(const {y} of passive){
+     const stress=Math.max(-fy,Math.min(fy,200000*top*f(y)))
+     const F=as*(stress-concrete(y))
+     N+=F; M+=F*y
    }
    return {N:N/1000,M:Math.abs(M)/1e6,top,bottom:q*top}
  }
@@ -54,11 +83,23 @@ export function section({D,t,P,n,d,B,R,S,E,p},count=600){
    }
    return state((l+b)/2)
  }
- return {max,at,Ac,Ap:n*a,u,bars}
+ return {max,at,Ac,Ap:n*a,u,bars,passive,As,fy,offset}
 }
 
 
-export const VN_DEFAULTS = { B: 60, gammaB: 1, pcGrade: "jisD", Rs: null, Es: 200000, sp: 850, NEd: 1000, MEd: 80 };
+export const VN_DEFAULTS = { ...checkDefaults, ns:0, ds:16, Ds:null, grade:400, phase:1, B: 60, gammaB: 1, pcGrade: "jisD", Rs: null, Es: 200000, sp: 850 };
+
+// TCVN 5574 9.2.1.6. Intersect both admissible domains at equal N.
+export function designSection(args,sp){
+  const models=[.9,1.1].map(k=>section({...args,p:sp*k}))
+  const max=Math.min(...models.map(m=>m.max))
+  function at(N){
+    if(!(N>=0&&N<=max))return null
+    const [a,b]=models.map(m=>m.at(N))
+    return a.M<b.M?{...a,k:.9}:{...b,k:1.1}
+  }
+  return {...models[0],max,at}
+}
 
 export function calculate5574(input) {
   const g = geometry({ ...VN_DEFAULTS, ...input });
@@ -72,24 +113,35 @@ export function calculate5574(input) {
     g.errors.push(e.message);
   }
   if (g.errors.length) return g;
-  const { B, Rb, Rs, Es, sp, NEd, MEd } = g.p;
-  if (![B, Rb, Rs, Es, sp, NEd, MEd].every(Number.isFinite))
+  const { B, Rb, Rs, Es } = g.p;
+  if (![B, Rb, Rs, Es].every(Number.isFinite))
     return { ...g, errors: ["Nhập đầy đủ thông số vật liệu và nội lực."] };
-  if (NEd < 0 || MEd < 0)
-    return { ...g, errors: ["N nén và trị tuyệt đối mô men phải không âm."] };
-  let model;
+  let model, long, extra;
   try {
-    model = section({ D:g.Do, t:g.t, P:g.Dp, n:g.N1, d:g.dpc, B, R:Rb, S:Rs, E:Es, p:sp });
+    const {ns,ds,Ds,grade,phase}=g.p;
+    const args={ns,ds,Ds:Ds??g.Dp,grade,phase,pcArea:g.materials.steel?.family==="jis"?jisArea[g.dpc]:undefined,D:g.Do, t:g.t, P:g.Dp, n:g.N1, d:g.dpc, B, R:Rb, S:Rs, E:Es};
+    g.pre=prestress(g,args);
+    g.p.sp=g.pre.sp;
+    model=designSection(args,g.pre.sp);
+    long=designSection({...args,R:Rb*.9},g.pre.sp);
+    extra=checks(g,model,long);
   } catch (e) {
     return { ...g, errors: [e.message] };
   }
-  const { Ac, Ap, u, max, at } = model;
+  const { Ac, Ap, u, max, at, As, fy, passive, offset } = model;
   const points = Array.from({ length:101 }, (_,i) => {
     const N = max * (i/100);
     const pt = at(N);
     return { ...pt, N, M:i === 100 ? 0 : pt.M };
   });
-  const limit = NEd === max ? points[100] : at(NEd);
-  return { ...g, Ac, Ap, u, max, limit, ok: !!limit && MEd <= limit.M,
-    mn: { points, demand:{ N:NEd, M:MEd } } };
+  const first=extra.strength.find(c=>c.id==="IS");
+  const designOnly=!extra.strength.length&&!extra.serviceCases.length;
+  const longPoints=Array.from({length:101},(_,i)=>{
+    const N=long.max*(i/100);
+    const pt=long.at(N);
+    return {...pt,N,M:i===100?0:pt.M};
+  });
+  return { ...g, extra, longPoints, designOnly, Ac, Ap, As, fy, passive, offset, u, max,
+    limit:first?.limit??null, ok:first?!!first.limit && first.M<=first.limit.M:null,
+    mn:{points} };
 }

@@ -25,11 +25,16 @@ export function sectionFigure(r, lang = "vi") {
   const N = Math.max(1, Math.round(r.N1));
   const rb = Math.max(0.55, (r.dpc / 2) * s);
   for (let i = 0; i < N; i++) {
-    const a = -Math.PI / 2 + (2 * Math.PI * i) / N;
+    const a = -Math.PI / 2 + (2 * Math.PI * i) / N + (r.offset||0);
     items.push({ t: "circle", cx: cx + Rp * Math.cos(a), cy: cy + Rp * Math.sin(a), r: rb, fill: ink });
   }
+  for(const {angle} of r.passive||[]){
+    const radius=(r.p.Ds??r.Dp)*s/2;
+    items.push({t:"circle",cx:cx+radius*Math.sin(angle),cy:cy-radius*Math.cos(angle),
+      r:r.p.ds*s/2,fill:"#bf5019"});
+  }
   // chú thích thép
-  const a0 = -Math.PI / 2 + (2 * Math.PI * Math.min(1, N - 1)) / N;
+  const a0 = -Math.PI / 2 + (2 * Math.PI * Math.min(1, N - 1)) / N + (r.offset||0);
   const bx = cx + Rp * Math.cos(a0), by = cy + Rp * Math.sin(a0);
   const lx = cx + Ro * 0.75, ly = 4.5;
   items.push({ t: "line", x1: bx, y1: by, x2: lx, y2: ly, w: thin, stroke: ink });
@@ -240,4 +245,54 @@ export function figureToPdf(doc, fig, ox, oy, scale = 1, fonts = {}) {
   }
   doc.setLineDashPattern([], 0);
   doc.setTextColor(0, 0, 0);
+}
+
+// Same axes in the individual plots and the comparison plot.
+export function interaction(series){
+  const items=[],w=170,h=104;
+  const loads=series.flatMap(s=>s.demands || []);
+  const all=series.flatMap(s=>s.points).concat(loads);
+  const shear=series[0].id.startsWith("Q");
+  const xval=p=>shear?p.capacity:p.M;
+  const maxX=niceStep(Math.max(1,...all.map(xval))*1.04,5);
+  const maxY=niceStep(Math.max(1,...all.map(p=>p.N))*1.04,5);
+  const nx=Math.ceil(Math.max(1,...all.map(xval))/maxX);
+  const ny=Math.ceil(Math.max(1,...all.map(p=>p.N))/maxY);
+  const X=p=>22+136*xval(p)/(nx*maxX),Y=p=>85-71*p.N/(ny*maxY);
+  const label=(x,y,s,anchor="middle",color="#263f55")=>items.push({t:"text",x,y,s,anchor,color,size:7});
+  for(let i=0;i<=nx;i++){
+    const x=22+136*i/nx;
+    items.push({t:"line",x1:x,x2:x,y1:14,y2:85,stroke:"#d3dde4",w:.18});
+    label(x,90,fmt(i*maxX,Number(maxX<1)));
+  }
+  for(let i=0;i<=ny;i++){
+    const y=85-71*i/ny;
+    items.push({t:"line",x1:22,x2:158,y1:y,y2:y,stroke:"#d3dde4",w:.18});
+    label(20,y+1,fmt(i*maxY,Number(maxY<1)),"end");
+  }
+  label(12,10,"N (kN)");
+  label(158,98,shear?"Q (kN)":"M (kN·m)","end");
+  const tags=[];
+  series.forEach(({id,color,points,demands=[]},i)=>{
+    label(36+i*32,9,id,"middle",color);
+    items.push({t:"poly",pts:points.map(p=>[X(p),Y(p)]),stroke:color,w:.65,
+      dash:i&&id==="II-L"?[1.5,1.5]:undefined});
+    for(const demand of demands){
+      const ink=series.length===1?"#b73028":color;
+      items.push({t:"circle",cx:X(demand),cy:Y(demand),r:1.25,fill:ink});
+      const x=X(demand),y=Y(demand);
+      const code=series.length>1 && id.startsWith("II-") ? demand.code+id.slice(-1) : demand.code;
+      const offsets=[-2,3,-6,7,-10,11];
+      for(const dy of offsets){
+        const tx=x+(x>140?-2:2),ty=y+dy;
+        const center=tx+(x>140?-5:5);
+        if(ty<14||ty>86||tags.some(t=>Math.abs(t.x-center)<11&&Math.abs(t.y-ty)<3.5))continue;
+        if(Math.abs(dy)>4)items.push({t:"line",x1:x,x2:tx,y1:y,y2:ty-1,stroke:ink,w:.12});
+        label(tx,ty,code,x>140?"end":"start",ink);
+        tags.push({x:center,y:ty});
+        break;
+      }
+    }
+  });
+  return {items,w,h};
 }

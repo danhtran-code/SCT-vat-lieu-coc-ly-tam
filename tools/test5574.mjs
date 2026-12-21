@@ -23,16 +23,18 @@ import { calculate } from '../js/calc.js'
 import { report5574 } from '../js/view5574.js'
 import { reportToHtml } from '../js/render-html.js'
 
-const ref = calculate5574({})
-assert.equal(ref.max,s.max)
+const ref = calculate5574({NEd:1000,MEd:80})
+const lower=section({...v,p:850*.9,pcArea:40})
+const upper=section({...v,p:850*1.1,pcArea:40})
+assert.equal(ref.max,upper.max)
 assert.equal(ref.mn.points.length,101)
-assert.equal(ref.mn.points[0].M,s.at(0).M)
-assert.equal(ref.limit.M,s.at(1000).M)
+assert.equal(ref.mn.points[0].M,Math.min(lower.at(0).M,upper.at(0).M))
+assert.equal(ref.limit.M,Math.min(lower.at(1000).M,upper.at(1000).M))
 assert.equal(ref.ok,true)
 assert.equal(calculate5574({MEd:200}).ok,false)
 assert.equal(calculate5574({NEd:ref.max+1}).limit,null)
-assert.equal(calculate5574({NEd:0,MEd:0}).ok,true)
-for(const change of [{gammaB:null},{NEd:null},{MEd:-5},{cls:'AB',Do:350}])
+assert.equal(calculate5574({NEd:0,MEd:0}).ok,null)
+for(const change of [{gammaB:null},{MEd:-5},{cls:'AB',Do:350}])
  assert.ok(calculate5574(change).errors.length)
 for(const inp of [{cls:'B',Do:600},{Do:500,t:95,Dp:398,N1:11,dpc:8,pcGrade:"wire1570"}]){
  const r5=calculate(inp),vn=calculate5574(inp)
@@ -44,7 +46,7 @@ for(const lang of ['vi','en']){
  const html=reportToHtml(report5574(ref,{project:'test01'},lang).blocks)
  assert.match(html,/TCVN 5574:2018/)
  assert.match(html,/test01/)
- assert.doesNotMatch(html,/NaN|undefined|TCVN 7888|Mcr/)
+ assert.doesNotMatch(html,/NaN|undefined|TCVN 7888/)
 }
 console.log('TCVN 5574 — kiểm tra tích hợp thành công')
 
@@ -75,3 +77,94 @@ assert.equal(migrateMaterials({fcu:85}).mixType,'custom')
 console.log('Tra bảng vật liệu — thành công')
 assert.equal(migrateMaterials({B:60,Rb:29.7}).gammaB,0.9)
 assert.equal(migrateMaterials({B:60,Rb:34}).gammaB,null)
+
+const prc={Do:400,t:75,Dp:320,N1:10,dpc:7.1,ns:5,ds:6,Ds:320,grade:400,phase:1}
+const rc=calculate5574(prc)
+assert.deepEqual(rc.errors,[])
+assert.equal(rc.Ap,400)
+assert.equal(rc.passive.length,5)
+assert.ok(Math.abs(rc.As-45*Math.PI)<1e-9)
+assert.ok(Math.abs(rc.Ac+rc.As+rc.Ap-75*325*Math.PI)<1e-8)
+assert.ok(Math.abs(rc.max-(rc.Ac*33+350*rc.As-535*400)/1000)<1e-8)
+assert.ok(rc.mn.points[0].M>calculate5574({...prc,ns:0}).mn.points[0].M)
+assert.ok(calculate5574({...prc,grade:300}).max<rc.max)
+for(const bad of [{phase:0},{ns:-1},{ns:3.5},{Ds:396},{ds:7},{grade:450}]){
+  assert.ok(calculate5574({...prc,...bad}).errors.length)
+}
+for(const lang of ['vi','en']){
+ const html=reportToHtml(report5574(calculate5574({...prc,MEd:50}),{},lang).blocks)
+ assert.match(html,/CB400-V/)
+ assert.doesNotMatch(html,/NaN|undefined/)
+}
+console.log('PRC D400 OK',rc.mn.points[0].M,rc.max)
+
+import {example1100} from '../js/example5574.js'
+import {phiN} from '../js/checks5574.js'
+const sample=calculate5574(example1100)
+assert.deepEqual(sample.errors,[])
+assert.equal(sample.Ap,2750)
+assert.equal(sample.passive.length,22)
+assert.equal(sample.offset,Math.PI/22)
+assert.ok(Math.abs(sample.Ac+sample.Ap+sample.As-140*960*Math.PI)<1e-6)
+assert.ok(Math.abs(sample.max-13773.797636)<1e-5)
+assert.ok(Math.abs(sample.extra.cr[0].M-986.65)<.01)
+assert.ok(sample.extra.full.w>0&&sample.extra.sust.w>0)
+assert.equal(sample.extra.ws,sample.extra.wd+sample.extra.full.w-sample.extra.sust.w)
+assert.equal(sample.extra.qs.at(1000).steel,0)
+assert.ok(sample.extra.qs.at(1000).capacity>sample.extra.ql.at(1000).capacity)
+assert.deepEqual([0,.25,.5,.75,1,1.01].map(phiN),[1,1.25,1.25,1.25,0,null])
+const alt={...example1100,wS:null,wD:null,NS:0,MS:100,ND:0,MD:80}
+const links=calculate5574({...alt,Asw:100,Rsw:240})
+assert.equal(links.extra.ws,0)
+assert.equal(links.extra.qs.at(1000).steel,240)
+assert.equal(calculate5574({...alt,Asw:1,Rsw:200}).extra.qs.at(1000).steel,0)
+assert.equal(calculate5574({...alt,bw:null,hwork:null}).extra.qs,null)
+for(const change of [{jack:1050},{bw:0},{bond:0}]){
+  assert.ok(calculate5574({...alt,...change}).errors.length)
+}
+const bed={...alt,jack:1050,relax:25,temp:12,bed:15,slip:1,spanPC:15000,creep:1.5,heat:1,Rbp:40}
+const transfer=calculate5574(bed)
+assert.deepEqual(transfer.errors,[])
+assert.ok(Math.abs(transfer.pre.loss.shrink-51)<1e-8)
+assert.ok(Math.abs(transfer.pre.sp-901.86801)<1e-5)
+assert.equal(transfer.pre.P,transfer.pre.sp*transfer.Ap-transfer.pre.rc*transfer.As)
+assert.equal(calculate5574({...bed,jack:950,slip:0,temp:0,bed:0,creep:0}).pre.loss.total,100)
+assert.ok(calculate5574({...bed,relax:null}).errors.length)
+for(const lang of ['vi','en']){
+  const view=report5574(sample,{},lang)
+  assert.deepEqual(view.series.map(v=>v.id),['I-S','I-L','II-S','II-L','W-S','W-L','Q-S','Q-L'])
+  assert.doesNotMatch(reportToHtml(view.blocks),/NaN|undefined|Infinity/)
+}
+console.log("D1100 · 22 PC + 22 RC, hao tổn, nứt, cắt và xuất biểu đồ OK")
+
+import {loadRows,loadDefaults} from '../js/loads.js'
+import {VN_DEFAULTS} from '../js/vn.js'
+for (const key of Object.keys(loadDefaults)) assert.equal(VN_DEFAULTS[key],0)
+for (const input of [{},{NEd:null,MEd:null},{loads:{IS:[{},{}],IL:[],II:[{}]}},{...example1100,...loadDefaults}]) {
+  const r=calculate5574(input)
+  assert.equal(r.designOnly,true)
+  assert.equal(r.ok,null)
+  const view=report5574(r,{},'vi')
+  assert.ok(view.blocks.every(b=>['title','fig'].includes(b.t)))
+  assert.ok(view.series.every(s=>!s.demands.length))
+  assert.ok(view.summary.charts.length>=3)
+  assert.doesNotMatch(reportToHtml(view.blocks),/Đạt|Vượt|tổ hợp|NaN|undefined/)
+}
+const loads={IS:[{NEd:1000,MEd:1600,QS:150},{},{MEd:9000,QS:9000}],
+  IL:[{NL:800,ML:1300},{NL:20000}],
+  II:[{NS:750,MS:1350,ND:500,MD:1150},{MS:100},{MD:50}]}
+assert.deepEqual(loadRows({loads}).IS[1],{NEd:0,MEd:0,QS:0})
+const batch=calculate5574({...example1100,loads})
+assert.deepEqual(batch.errors,[])
+const summary=report5574(batch,{},'vi').summary
+assert.deepEqual(summary.tables[1].rows.map(r=>r.cells[4]),['Đạt','Vượt M','Đạt','Vượt N'])
+assert.equal(summary.tables[1].rows[1].cells[7],'Vượt Q')
+assert.equal(summary.tables[3].rows.length,4)
+assert.equal(batch.extra.serviceCases[0].ws,sample.extra.ws)
+assert.equal(batch.extra.serviceCases[1].ws,0)
+assert.equal(batch.extra.serviceCases[2].ws,null)
+assert.equal(batch.extra.strength[0].limit.M,sample.limit.M)
+assert.deepEqual(summary.series[0].demands.map(d=>d.code),['IS1','IS3'])
+assert.ok(calculate5574({loads:{II:[{MD:-5}]}}).errors.length)
+assert.equal(report5574(calculate5574({QS:100}),{},'vi').summary.tables[1].rows[0].cells[7].includes('Thiếu'),true)
+console.log("Tổ hợp độc lập và chế độ chỉ biểu đồ OK")

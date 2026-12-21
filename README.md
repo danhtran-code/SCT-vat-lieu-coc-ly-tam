@@ -2,12 +2,23 @@
 
 Mở `index.html` qua máy chủ HTTP. Chọn tab **TCVN 7888:2014 · JIS** để tính theo bảng R5 hoặc **TCVN 5574:2018** để kiểm tra nén và uốn. Hai tab dùng chung cấu tạo cọc và thông tin báo cáo. Ứng dụng lưu dữ liệu trên trình duyệt. Liên kết chia sẻ chứa số liệu cả hai phương pháp và thông tin dự án.
 
+## PRC trong tab 5574
+
+Đặt số thanh thường bằng 0 cho PHC. Với PRC, nhập một vòng thép thường có đủ neo ở tiết diện xét. Để trống đường kính vòng nếu cùng vòng PC. Chọn thanh ở đỉnh theo hướng uốn thực tế. Hình vẽ dùng màu cam cho thép thường. Không tự cộng thép gia cường đầu cọc cho cả thân. Tab R5 bỏ qua vòng thép thường.
+
+Nút nạp PRC D1100 thay 22 trong 44 thanh PC bằng 22Ø16 CB400-V chạy suốt thân. Còn 22 PC Ø12,6 xen kẽ RC trên vòng Ø980. Thao tác đặt lại dữ liệu tab 5574 và hình học chung, đưa toàn bộ tải về 0. Cốt gia cường cục bộ đầu cọc không được tính ở giữa thân.
+
+[PHC](phc1100.html) và [PRC](prc1100.html) là hai ví dụ tĩnh Ø1100. Tạo lại bằng `node tools/phc1100.mjs`. Cấp B60, σsp 850 MPa, ứng suất ban đầu của RC bằng 0, tổ hợp nội lực, bề rộng nứt cho phép và kích thước quy đổi kiểm tra cắt chỉ dùng để thử.
+
 ## Tab TCVN 5574:2018
 
 1. Xem [so sánh và giới hạn](SO-SANH.md). Chọn loại và đường kính cọc, hiệu chỉnh hình học theo bản vẽ.
 2. Chọn cấp bê tông và loại thép. Ô xanh tự tra theo [nguồn vật liệu](SO-SANH.md#nguồn-tra-vật-liệu). Kiểm tra hệ số áp dụng cho Rb và nhập ứng suất sau hao tổn. Thép JIS D dùng giả thiết tính Rs theo (14) ngoài Bảng 13. Kiểm tra lại Es và căn cứ áp dụng trước khi dùng. Dữ liệu cũ có Rb giảm được giữ qua tỷ số Rb cũ trên Rb bảng, giá trị cao hơn bảng cần xác nhận lại hệ số.
-3. Nhập lực nén N và |M| của cùng tổ hợp. Đọc điểm đỏ trên biểu đồ và kết quả kiểm tra theo Điều 9.2.4. Chỉ xét sức kháng tiết diện ngắn hạn, một vòng thép PC bám dính, uốn một phương. Cần kiểm tra riêng ổn định, cắt, nứt và địa kỹ thuật.
-4. Xem trước và xuất báo cáo PDF hoặc Excel theo tab đang mở. Excel của tab 5574 chứa bảng kết quả tĩnh và 101 điểm N–M. Tính lại trong ứng dụng khi thay số liệu. Biến dạng trong Excel tính theo ‰, trong CSV là tỷ số không thứ nguyên.
+3. Dùng σsp hữu hiệu hoặc nhập ứng suất ban đầu cùng các mục hao tổn. Dữ liệu căng trên bệ giả định một nhóm đồng tâm, truyền lực khi không có mô men. Điền Rbp nếu cần kiểm tra ứng suất khi truyền. Với JIS cần số liệu chùng từ hồ sơ.
+4. Chọn **Nhập tổ hợp tải trọng** và thêm dòng theo từng trạng thái. IS và IL là TTGH I ngắn và dài hạn, mỗi dòng có N, |M| và |Q|. Với TTGH II, nhập cặp N, |M| toàn phần và cặp N, |M| duy trì tương ứng trên cùng dòng. Phần duy trì để trống được hiểu bằng 0. Chỉ xét N nén và uốn một phương. Các tải duy trì phải cùng hướng uốn với tải toàn phần. Cần xác nhận hệ số tải theo 9.3.1.3. Nhập giới hạn vết nứt theo hồ sơ. Để trống khi chưa xác định.
+5. Nhập b và h₀ quy đổi đã được xác nhận cho vành khăn để dựng N–Q. Q ngắn và dài đi cùng N của TTGH I tương ứng. Kiểm tra cắt theo (93) ở xa gối. Xem giới hạn trong SO-SANH.md.
+6. Ô tải để trống tính bằng 0. Dòng toàn 0 được bỏ qua. Khi chưa có tải hoặc bấm **Đặt tất cả tải về 0**, chỉ xuất biểu đồ thiết kế kèm nhận dạng tiết diện. Excel và CSV có tọa độ đường cong. Chưa đủ b và h₀ thì không vẽ N–Q. Đường W cần giới hạn nứt và nghiệm trong miền tính.
+7. Khi có tải, mã từng dòng xuất hiện trên biểu đồ và trong bảng kiểm tra. PDF hiển thị biểu đồ. Excel có bảng tổ hợp, Checks và các trang tọa độ riêng. CSV xuất theo từng đường. S và L chỉ ngắn hạn và dài hạn. I chỉ sức kháng, II chỉ hình thành nứt, W chỉ giới hạn bề rộng nứt, Q chỉ cắt. Biến dạng trong Excel tính theo ‰, trong CSV là tỷ số không thứ nguyên.
 
 Đường dẫn `index.html#method=5574` vào thẳng tab mới. Đường dẫn cũ `5574.html` tự chuyển về tab này.
 

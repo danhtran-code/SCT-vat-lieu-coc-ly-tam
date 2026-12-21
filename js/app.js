@@ -1,3 +1,5 @@
+import {setupLoads,loadDefaults,loadRows} from "./loads.js";
+import {example1100} from "./example5574.js";
 // Giao diện: đọc form → calculate() → hiện kết quả, xem trước báo cáo, xuất PDF/Excel.
 import { calculate, DEFAULTS as R5_DEFAULTS, ecAIJ } from "./calc.js";
 import { DIAMETERS, DP, SECTION, lookup } from "./data.js";
@@ -60,7 +62,7 @@ function showMaterials(r) {
   const ref = $("#pc-ref");
   ref.classList.toggle("material-alert", steel?.family === "jis");
   ref.textContent = !steel ? "Kiểm tra Rs và Es theo hồ sơ vật liệu."
-    : steel.family === "jis" ? "JIS G 3137, Bảng 4 · Giả thiết dùng 1275 MPa làm Rs,n theo (14). Rs = 1275/1,15. Thép này ngoài Bảng 13. Cần xác nhận việc áp dụng và Es theo hồ sơ."
+    : steel.family === "jis" ? "JIS G 3137, diện tích Bảng 5, cường độ Bảng 4 · Giả thiết dùng 1275 MPa làm Rs,n theo (14). Rs = 1275/1,15. Thép này ngoài Bảng 13. Cần xác nhận việc áp dụng và Es theo hồ sơ."
     : `Bảng 12 · Rs,n = ${steel.Rsn} MPa, Ø ${steel.diameters} mm. Rs theo Bảng 13, Es theo 6.2.3.3.`;
 }
 
@@ -69,7 +71,23 @@ function today() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+const loadEditor=setupLoads($("#load-groups"),render);
+$("#jump-loads").onclick=()=>{
+  if (matchMedia("(max-width: 900px)").matches) $("#load-intro").scrollIntoView({block:"start"});
+  else form.scrollTop=$("#load-intro").getBoundingClientRect().top-form.getBoundingClientRect().top+form.scrollTop-12;
+  $("#load-groups input").focus({preventScroll:true});
+};
+$("#clear-loads").onclick=()=>{
+  loadEditor.write({});
+  render();
+};
+
 function setForm(state) {
+  try { loadEditor.write(state.inp); }
+  catch {
+    loadEditor.write({});
+    toast("Tổ hợp lưu trước đó không hợp lệ. Kiểm tra và nhập lại tải.",8000);
+  }
   for (const el of form.elements) {
     if (!el.name) continue;
     if (el.dataset.info !== undefined) el.value = state.info?.[el.name] ?? "";
@@ -79,6 +97,15 @@ function setForm(state) {
     }
   }
 }
+
+$("#sample-prc").addEventListener("click",()=>{
+  const sample={...VN_DEFAULTS,...example1100};
+  for(const [key,value] of Object.entries(sample)) {
+    if(form.elements[key])form.elements[key].value=value??"";
+  }
+  loadEditor.write({});
+  render();
+});
 
 function readForm() {
   syncR5();
@@ -92,6 +119,7 @@ function readForm() {
     if (raw === "") inp[el.name] = (OPTIONAL.has(el.name) || el.name in VN_DEFAULTS || ["fcu","fpu","fpy"].includes(el.name)) ? null : DEFAULTS[el.name];
     else inp[el.name] = Number(raw);
   }
+  inp.loads=loadEditor.read();
   return { inp, info, method };
 }
 
@@ -103,6 +131,9 @@ function loadState() {
   let st = defaults();
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) || "null");
+    // The old 1000/80 demonstration was stored even if nobody edited the loads.
+    if(saved?.inp && !saved.inp.loads && saved.inp.NEd===1000 && saved.inp.MEd===80 &&
+       Object.keys(loadDefaults).slice(2).every(k=>!saved.inp[k])) Object.assign(saved.inp,loadDefaults);
     if (saved) method = saved.method === "5574" ? "5574" : "r5";
     if (saved) st = { inp: { ...st.inp, ...migrateMaterials(saved.inp || {}) }, info: { ...st.info, ...saved.info } };
   } catch { /* bỏ qua */ }
@@ -113,7 +144,11 @@ function loadState() {
     if (q.has("cls")) st = defaults();
     const incoming = {};
     for (const [k, v] of q) {
-      if (Object.hasOwn(DEFAULTS,k)) incoming[k] = TEXT_KEYS.has(k) ? v : v === "" ? null : Number(v);
+      if(k==="loads") {
+        try { incoming.loads=loadRows({loads:JSON.parse(v)}); }
+        catch { toast("Không đọc được tổ hợp trong liên kết. Hãy kiểm tra lại nội lực.",8000); incoming.loads=loadRows({}); }
+      }
+      else if (Object.hasOwn(DEFAULTS,k)) incoming[k] = TEXT_KEYS.has(k) ? v : v === "" ? null : Number(v);
       else if (Object.hasOwn(INFO_DEFAULTS,k)) st.info[k] = v;
     }
     Object.assign(st.inp, migrateMaterials(incoming));
@@ -125,7 +160,7 @@ function shareLink() {
   const { inp, info } = readForm();
   const q = new URLSearchParams({method});
   for (const [k, v] of Object.entries(inp)) {
-    q.set(k, v === null ? "" : String(v));
+    q.set(k, k==="loads" ? JSON.stringify(v) : v === null ? "" : String(v));
   }
   for (const [k, v] of Object.entries(info)) q.set(k, v);
   return `${location.origin}${location.pathname}#${q.toString()}`;
@@ -154,12 +189,19 @@ const badge = (c, okTxt = "Đạt", badTxt = "Không đạt") =>
 
 function render() {
   const { inp, info } = readForm();
-  try { localStorage.setItem(STORE, JSON.stringify({ inp, info, method })); } catch { /* private mode */ }
+  try {
+    loadRows(inp);
+    localStorage.setItem(STORE, JSON.stringify({ inp, info, method }));
+  } catch { /* preserve last valid loads, or storage unavailable */ }
   updatePlaceholders(inp);
   const vn = method === "5574";
   const lang = $("#lang").value;
   const r = vn ? calculate5574(inp) : calculate(inp);
-  if (vn) showMaterials(r);
+  fields.sp.readOnly=inp.jack!=null;
+  fields.rcLoss.readOnly=inp.jack!=null;
+  $("#effective").textContent=vn&&inp.jack!=null?
+    "Dùng σsp tính từ hao tổn = "+fmt(r.pre?.sp)+" MPa. Bỏ qua giá trị thủ công.":"";
+  if(vn) showMaterials(r);
   else if (!(inp.fpu >= inp.fpy && inp.fpy > 0))
     r.errors.push("Nhập giới hạn bền và giới hạn chảy dương, với σpu ≥ σpy.");
   else if (inp.jisType !== "custom" && !r.errors.length && !pcSteel.jisD.accepts(r.dpc))
@@ -169,6 +211,11 @@ function render() {
   }
   last = null;
   $("#vn-scope").hidden = !vn;
+  $("#jump-loads").hidden = !vn;
+  $("#load-output").hidden = !vn || r.errors.length>0;
+  $("#kpis").hidden = false;
+  $(".figs").hidden = false;
+  $("#r5-rc").hidden = vn || !inp.ns;
   $("#btn-csv").hidden = !vn || r.errors.length > 0;
 
   const err = $("#errors");
@@ -190,15 +237,25 @@ function render() {
   const card = (sym, label, v, unit, extra = "") =>
     `<div class="kpi"><div class="k-sym">${richToHtml(sym)}</div><div class="k-val">${fmt(v, 1)}<small> ${unit}</small></div><div class="k-lab">${label}</div>${extra}</div>`;
   if (vn) {
+    $("#kpis").hidden = r.designOnly;
+    $(".figs").hidden = r.designOnly;
+    const missing = !r.extra.qs ? " Nhập b và h₀ quy đổi để dựng đường N–Q." : "";
+    $("#load-output").innerHTML = r.designOnly
+      ? '<p class="design-mode">Chế độ biểu đồ · Chưa có tổ hợp khác 0. Không kiểm tra tải.'+missing+'</p>'
+      : reportToHtml(view.summary.tables);
     $("#kpis").innerHTML = [
-      card("N_{0}", "Nén đều tại M = 0", r.max, "kN"),
-      card("M_{0}", "Uốn thuần tại N = 0", r.mn.points[0].M, "kN·m"),
-      card("M_{u}(N)", `Giới hạn tại N = ${fmt(inp.NEd)} kN`, r.limit?.M, "kN·m"),
-      card("|M|", "Mô men tính toán", inp.MEd, "kN·m", badge(r, view.status, view.status)),
+      card("N_{0}", "TTGH I · Nén ngắn hạn", r.max, "kN"),
+      card("M_{0}", "TTGH I · Uốn ngắn hạn", r.mn.points[0].M, "kN·m"),
+      card("M_{u,L}", "Uốn thuần dài hạn", r.longPoints[0].M, "kN·m"),
+      card("M_{crc}", "Hình thành nứt tại N = 0", r.extra.cr?.[0].M, "kN·m"),
     ].join("");
+    if(r.designOnly) {
+      $("#detail").innerHTML=reportToHtml(view.detail);
+      return;
+    }
     $("#fig-sec").innerHTML = figureToSvg(view.sec);
     $("#fig-mn").innerHTML = figureToSvg(view.graph);
-    $("#detail").innerHTML = '<h3 class="sec">Bảng tính chi tiết · TCVN 5574:2018</h3>' + reportToHtml(view.detail);
+    $("#detail").innerHTML = '<h3 class="sec">Bảng tính chi tiết · TCVN 5574:2018</h3>' + reportToHtml(view.detail.filter(b=>!view.summary.tables.includes(b)));
     return;
   }
   $("#kpis").innerHTML = [
@@ -303,6 +360,7 @@ $("#btn-reset").addEventListener("click", () => {
 });
 
 $("#btn-link").addEventListener("click", async () => {
+  if (method==="5574" && !last) { toast("Kiểm tra dữ liệu trước khi chia sẻ."); return; }
   const url = shareLink();
   try { await navigator.clipboard.writeText(url); toast("Đã sao chép liên kết chứa số liệu đang nhập."); }
   catch { prompt("Sao chép liên kết:", url); }
@@ -310,8 +368,9 @@ $("#btn-link").addEventListener("click", async () => {
 
 $("#btn-csv").addEventListener("click", () => {
   if (!last?.view) return;
-  const lines = last.r.mn.points.map(({N,M,top,bottom}) => [N,M,top,bottom].join(","));
-  const csv = ["N_kN,M_kNm,eps_top,eps_bottom", ...lines].join("\n");
+  const lines=last.view.series.flatMap(s=>s.points.map(p=>
+    [s.id,p.N,p.M,p.capacity,p.top,p.bottom].join(",")));
+  const csv = ["case,N_kN,M_kNm,Q_kN,eps_top,eps_bottom", ...lines].join("\n");
   download(new Blob([csv], {type:"text/csv"}), last.name + ".csv");
 });
 
@@ -324,7 +383,7 @@ $("#btn-pdf").addEventListener("click", async () => {
     const { reportToPdf } = await import("./render-pdf.js");
     const { lang, blocks, info, r, name } = snapshot;
     const head = [info.company, info.project].filter(Boolean).join(" · ") || blocks[0].lines[0];
-    const foot = info.pile || `${lang === "en" ? "Class" : "Cọc loại"} ${r.cls} – D${r.Do}`;
+    const foot = info.pile || (snapshot.view && r.As ? "PRC D"+r.Do : "") || `${lang === "en" ? "Class" : "Cọc loại"} ${r.cls} – D${r.Do}`;
     const doc = await reportToPdf(blocks, { base, header: head, footerLeft: foot, lang, standard: snapshot.view ? "TCVN 5574:2018" : "TCVN 7888:2014" });
     doc.save(name + ".pdf");
   } catch (e) {
