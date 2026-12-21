@@ -8,6 +8,11 @@ export function report5574(r, info, lang) {
   const tr = (vi, en) => lang === "en" ? en : vi;
   const { B, Rb, Rs, Es, sp, NEd, MEd } = r.p;
   const { limit, mn } = r;
+  const { mix, steel } = r.materials;
+  const steelSource = !steel ? tr("Thép theo hồ sơ", "Steel per project data")
+    : steel.family === "jis" ? tr("JIS G 3137 D · Bảng 4. Giả thiết áp dụng (14) ngoài Bảng 13, cần xác nhận Rs,n và Es.",
+      "JIS G 3137 D · Table 4. Assumed use of (14) outside Table 13. Verify Rs,n and Es.")
+    : steel.code + " · " + steel.grade + tr(" · Bảng 12, 13 và 6.2.3.3", " · Tables 12, 13 and 6.2.3.3");
   const status = !limit ? tr("Vượt giới hạn nén", "Axial limit exceeded")
     : r.ok ? tr("Trong miền N–M", "Inside N–M envelope") : tr("Vượt giới hạn uốn", "Moment limit exceeded");
   const title = tr("SỨC KHÁNG TIẾT DIỆN CỌC LY TÂM", "SPUN PILE SECTION RESISTANCE");
@@ -15,6 +20,7 @@ export function report5574(r, info, lang) {
   const note = tr("Tải ngắn hạn, một vòng thép PC bám dính, uốn một phương. Nội lực phải xét lệch tâm và hiệu ứng bậc hai. Chưa kiểm tra ổn định, nứt, cắt và đất nền.",
     "Short-term loading, one ring of bonded PC bars, uniaxial bending. Include eccentricity and second-order effects in design actions. Stability, cracking, shear and soil resistance are outside this check.");
   const meta = Object.keys(L.info).filter(k => info[k]).map(k => [L.info[k], info[k]]);
+  meta.push([tr("Nguồn thép PC", "Steel source"),steelSource]);
   const groups = [
     [tr("Cấu tạo cọc", "Pile geometry"), [
       [tr("Cấp tải tham chiếu", "Reference class"), "—", "—", r.cls],
@@ -29,9 +35,11 @@ export function report5574(r, info, lang) {
     ]],
     [tr("Vật liệu và nội lực", "Materials and design actions"), [
       [tr("Cấp bê tông", "Concrete class"), "B", "—", "B"+B],
-      [tr("Cường độ nén tính toán", "Design compressive strength"), "R_{b}", "MPa", Rb],
+      [tr("Cường độ nén bảng 7 × hệ số", "Table 7 compression × factor") + " (" + mix.Rb + " × " + r.p.gammaB + ")", "R_{b}", "MPa", Rb, 3],
+      [tr("Kéo bảng 7, chỉ tham khảo", "Table 7 tension, reference only"), "R_{bt}", "MPa", mix.Rbt],
       [tr("Biến dạng nén giới hạn khi uốn", "Ultimate bending strain"), "ε_{b2}", "‰", r.u*1000, 4],
-      [tr("Cường độ kéo tính toán của thép", "Design tensile strength of steel"), "R_{s}", "MPa", Rs],
+      ...(steel ? [[steel.family === "jis" ? tr("Giới hạn chảy giả định theo JIS","Assumed JIS proof stress") : tr("Cường độ tiêu chuẩn bảng 12","Table 12 characteristic strength"), "R_{s,n}", "MPa", steel.Rsn]] : []),
+      [steel?.family === "jis" ? "JIS D · 1275 / 1.15 (14)" : tr("Cường độ kéo tính toán của thép", "Design tensile strength of steel"), "R_{s}", "MPa", Rs],
       [tr("Mô đun đàn hồi thép", "Steel modulus"), "E_{s}", "MPa", Es],
       [tr("Ứng suất sau hao tổn", "Prestress after losses"), "σ_{sp}", "MPa", sp],
       [tr("Lực nén tính toán", "Design compression"), "N", "kN", NEd],
@@ -71,11 +79,11 @@ export function report5574(r, info, lang) {
   const sec = sectionFigure(r,lang), graph = mnFigure(r,lang);
   const blocks = [
     {t:"title",lines:[title,subtitle]}, ...(meta.length?[{t:"info",rows:meta}]:[]),
-    {t:"fig",fig:sec,caption:L.figSec,width:82}, table([0,1]),
+    {t:"fig",fig:sec,caption:L.figSec,width:65}, table([0,1]),
     {t:"pagebreak"}, {t:"h1",s:tr("Kiểm tra nén và uốn", "Compression and bending check")},
     model, eq, table([2]), {t:"h2",s:status}, {t:"note",s:note},
     {t:"fig",fig:graph,caption:tr("Hình 2. Đường giới hạn và điểm nội lực", "Figure 2. Envelope and design point"),width:142},
     { ...curve, rows:curve.rows.filter((_,i) => i%2===0) }
   ];
-  return { title,subtitle,meta,note,groups,status,sec,graph,blocks,detail:[table([0,1,2]),model,eq,curve] };
+  return { title,subtitle,meta,note,groups,status,sec,graph,blocks,detail:[{t:"note",s:steelSource},table([0,1,2]),model,eq,curve] };
 }

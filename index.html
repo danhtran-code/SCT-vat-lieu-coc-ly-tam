@@ -58,15 +58,28 @@
 
     <div id="vn-inputs" hidden>
       <fieldset>
-        <legend>Vật liệu · TCVN 5574</legend>
+        <legend>Bê tông nặng · TCVN 5574</legend>
         <div class="grid2">
-          <label>Cấp bê tông B<select name="B"><option value="40">B40</option><option value="45">B45</option><option value="50">B50</option><option value="55">B55</option><option value="60">B60</option><option value="70">B70</option><option value="80">B80</option><option value="90">B90</option><option value="100">B100</option></select></label>
-          <label>R<sub>b</sub> tính toán (MPa)<input name="Rb" type="number" step="any" required min="0"></label>
-          <label>R<sub>s</sub> thép PC (MPa)<input name="Rs" type="number" step="any" required min="0"></label>
-          <label>E<sub>s</sub> thép PC (MPa)<input name="Es" type="number" step="any" required min="0"></label>
+          <label>Cấp độ bền<select name="B"></select></label>
+          <label>Hệ số áp dụng cho R<sub>b</sub><input name="gammaB" type="number" min="0" max="1" step="any" required></label>
+          <label>R<sub>b</sub> dùng tính (MPa)<input name="Rb" readonly></label>
+          <label>R<sub>bt</sub> bảng 7 (MPa)<input id="rbt" readonly></label>
+        </div>
+        <p class="hint" id="mix-ref"></p>
+        <p class="hint">Hệ số theo 6.1.2.3, mặc định 1 cho tải ngắn hạn. Mô hình bỏ qua bê tông kéo. Không quy đổi trực tiếp từ cường độ mẫu trụ R5.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Thép ứng suất trước</legend>
+        <label>Loại thép và cấp cường độ<select name="pcGrade"></select></label>
+        <div class="grid2">
+          <label>R<sub>s</sub> dùng tính (MPa)<input id="rs-used" readonly></label>
+          <label>E<sub>s</sub> dùng tính (MPa)<input id="es-used" readonly></label>
+          <label id="rs-edit">R<sub>s</sub> theo hồ sơ (MPa)<input name="Rs" type="number" step="any" min="0"></label>
+          <label id="es-edit">E<sub>s</sub> theo hồ sơ (MPa)<input name="Es" type="number" step="any" min="0"></label>
           <label>σ<sub>sp</sub> sau hao tổn (MPa)<input name="sp" type="number" step="any" required min="0"></label>
         </div>
-        <p class="hint">Giá trị mặc định là ví dụ. Nhập R<sub>b</sub> đã xét hệ số điều kiện làm việc và σ<sub>sp</sub> theo giai đoạn tính. Khi đổi cấp B, nhập lại R<sub>b</sub>.</p>
+        <p class="hint" id="pc-ref"></p>
+        <p class="hint">σ<sub>sp</sub> là ứng suất theo giai đoạn tính. Kiểm tra giá trị ví dụ 850 MPa theo hồ sơ căng và hao tổn.</p>
       </fieldset>
       <fieldset>
         <legend>Nội lực tính toán</legend>
@@ -80,6 +93,14 @@
     <div id="r5-inputs">
     <fieldset>
       <legend>Bê tông</legend>
+      <label>Mẫu trụ 150 × 300 mm · TCVN 7888, mục 6.2
+        <select name="mixType">
+          <option value="PC">PC · tối thiểu 60 MPa</option>
+          <option value="PHC">PHC · tối thiểu 80 MPa</option>
+          <option value="NPH">NPH · tối thiểu 80 MPa</option>
+          <option value="custom">Nhập theo hồ sơ</option>
+        </select>
+      </label>
       <div class="grid2">
         <label>Cường độ nén σ<sub>cu</sub> (MPa)<input name="fcu" type="number" step="any" min="0"></label>
         <label>Module đàn hồi E<sub>c</sub> (MPa)<input name="Ec" type="number" step="any" min="0"></label>
@@ -93,6 +114,14 @@
 
     <fieldset>
       <legend>Thép dự ứng lực</legend>
+      <label>Giới hạn tối thiểu · JIS G 3137:2020, Bảng 4
+        <select name="jisType">
+          <option value="D">D · 1275/1420 MPa (mẫu R5)</option>
+          <option value="C">C · 1080/1230 MPa</option>
+          <option value="custom">Nhập theo hồ sơ</option>
+        </select>
+      </label>
+      <p id="jis-ref" class="hint"></p>
       <div class="grid2">
         <label>Giới hạn bền σ<sub>pu</sub> (MPa)<input name="fpu" type="number" step="any" min="0"></label>
         <label>Giới hạn chảy σ<sub>py</sub> (MPa)<input name="fpy" type="number" step="any" min="0"></label>

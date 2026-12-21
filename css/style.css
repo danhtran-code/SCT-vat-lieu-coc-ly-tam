@@ -151,3 +151,6 @@ sub, sup { font-size: 70%; }
   .k-val { font-size: 19px; overflow-wrap: anywhere; }
   .r-table { min-width: 520px; }
 }
+input[readonly] { color: var(--brand); background: #edf4fc; border-color: #d1e2f3; }
+.material-alert { background: #fff6d6; padding: 7px; color: #714606; border-radius: 5px; }
+#vn-inputs label[hidden] { display: none; }

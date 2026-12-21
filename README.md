@@ -5,7 +5,7 @@ Mở `index.html` qua máy chủ HTTP. Chọn tab **TCVN 7888:2014 · JIS** đ�
 ## Tab TCVN 5574:2018
 
 1. Xem [so sánh và giới hạn](SO-SANH.md). Chọn loại và đường kính cọc, hiệu chỉnh hình học theo bản vẽ.
-2. Nhập cấp bê tông, Rb, Rs, Es và ứng suất sau hao tổn. Các giá trị mặc định chỉ để minh họa. Khi đổi cấp B phải nhập lại Rb.
+2. Chọn cấp bê tông và loại thép. Ô xanh tự tra theo [nguồn vật liệu](SO-SANH.md#nguồn-tra-vật-liệu). Kiểm tra hệ số áp dụng cho Rb và nhập ứng suất sau hao tổn. Thép JIS D dùng giả thiết tính Rs theo (14) ngoài Bảng 13. Kiểm tra lại Es và căn cứ áp dụng trước khi dùng. Dữ liệu cũ có Rb giảm được giữ qua tỷ số Rb cũ trên Rb bảng, giá trị cao hơn bảng cần xác nhận lại hệ số.
 3. Nhập lực nén N và |M| của cùng tổ hợp. Đọc điểm đỏ trên biểu đồ và kết quả kiểm tra theo Điều 9.2.4. Chỉ xét sức kháng tiết diện ngắn hạn, một vòng thép PC bám dính, uốn một phương. Cần kiểm tra riêng ổn định, cắt, nứt và địa kỹ thuật.
 4. Xem trước và xuất báo cáo PDF hoặc Excel theo tab đang mở. Excel của tab 5574 chứa bảng kết quả tĩnh và 101 điểm N–M. Tính lại trong ứng dụng khi thay số liệu. Biến dạng trong Excel tính theo ‰, trong CSV là tỷ số không thứ nguyên.
 
@@ -40,7 +40,7 @@ bê tông 0.85σcu trên chiều sâu 0.9x, εcu = 0.003; với mỗi lực dọ
 
 1. Chọn loại cọc (A, AB, B, C) và đường kính. Chiều dày thành, Dp, số thanh và đường kính thép
    để trống thì lấy theo bảng thông số cọc điển hình TCVN 7888; nhập số để thay đổi.
-2. Sửa thông số vật liệu nếu cần (ô chữ đỏ). Kết quả cập nhật ngay.
+2. Chọn PC, PHC hoặc NPH để lấy cường độ tối thiểu theo TCVN 7888 mục 6.2. Chọn thép JIS theo Bảng 4 JIS G 3137 hoặc nhập theo hồ sơ.
 3. Chọn ngôn ngữ báo cáo, bấm **Xuất PDF** hoặc **Xuất Excel**.
 4. **Sao chép liên kết** tạo đường dẫn chứa số liệu đang nhập để gửi cho người khác.
 
@@ -71,6 +71,7 @@ So khớp 30 đại lượng và cả 16 điểm đường cong M-N với giá t
 ```
 index.html            giao diện
 css/style.css
+js/materials.js       bảng cường độ bê tông và thép
 js/data.js            bảng tra TCVN 7888 (sheet Bang tra)
 js/calc.js            tính toán + đường cong M-N (sheet Bang tinh, M-N Curves, macro)
 js/vn.js              mô hình tiết diện theo TCVN 5574

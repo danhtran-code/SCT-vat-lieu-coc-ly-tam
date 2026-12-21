@@ -1,3 +1,4 @@
+import { materials5574, concrete } from "./materials.js";
 import { geometry } from "./calc.js";
 
 // mm, MPa. Compression positive for concrete and axial load, tension positive for PC.
@@ -7,8 +8,8 @@ export function section({D,t,P,n,d,B,R,S,E,p},count=600){
  P-d<=2*h||P+d>=D||!Number.isInteger(n)||n<3||n>300||P*Math.sin(Math.PI/n)<=d||Ac<=0)
  throw Error('Kiểm tra kích thước, khoảng cách thanh và các số liệu dương.')
  const u=B<=60?.0035:.0033-(B-70)*.0005/30
- if(![40,45,50,55,60,70,80,90,100].includes(B)||p>=.9*S||p<E*u||S/E+.002>=.015)
- throw Error('Ngoài phạm vi mô hình. Cần Es·εb2 ≤ σsp < 0,9Rs và Rs/Es + 0,002 < 0,015.')
+ if(!concrete.some(row => row.B === B)||p>=.9*S||p<E*u||S/E+.002>=.015)
+ throw Error(`Ngoài phạm vi mô hình thép chỉ chịu kéo. Cần ${(E*u).toFixed(2)} ≤ σsp < ${(.9*S).toFixed(2)} MPa và Rs/Es + 0,002 < 0,015. Kiểm tra hồ sơ, không tự điều chỉnh ứng suất để vượt kiểm tra.`)
  const bars=Array.from({length:n},(_,i)=>P/2*Math.cos(2*Math.PI*i/n))
  function area(b,y){
    y=Math.max(-b,Math.min(b,y))
@@ -57,14 +58,23 @@ export function section({D,t,P,n,d,B,R,S,E,p},count=600){
 }
 
 
-export const VN_DEFAULTS = { B: 60, Rb: 33, Rs: 1100, Es: 200000, sp: 850, NEd: 1000, MEd: 80 };
+export const VN_DEFAULTS = { B: 60, gammaB: 1, pcGrade: "jisD", Rs: null, Es: 200000, sp: 850, NEd: 1000, MEd: 80 };
 
 export function calculate5574(input) {
   const g = geometry({ ...VN_DEFAULTS, ...input });
+  try {
+    const m = materials5574(g.p);
+    g.materials = m;
+    Object.assign(g.p, { Rb:m.Rb, Rs:m.Rs, Es:m.Es });
+    if (!g.errors.length && m.steel && !m.steel.accepts(g.dpc))
+      g.errors.push(`Ø${g.dpc} mm không thuộc ${m.steel.code} loại ${m.steel.grade}. Chọn đường kính phù hợp (${m.steel.diameters} mm) hoặc kiểm tra loại thép.`);
+  } catch (e) {
+    g.errors.push(e.message);
+  }
   if (g.errors.length) return g;
   const { B, Rb, Rs, Es, sp, NEd, MEd } = g.p;
   if (![B, Rb, Rs, Es, sp, NEd, MEd].every(Number.isFinite))
-    return { ...g, errors: ["Nhập đầy đủ thông số vật liệu và nội lực. Khi đổi cấp B cần nhập lại Rb."] };
+    return { ...g, errors: ["Nhập đầy đủ thông số vật liệu và nội lực."] };
   if (NEd < 0 || MEd < 0)
     return { ...g, errors: ["N nén và trị tuyệt đối mô men phải không âm."] };
   let model;

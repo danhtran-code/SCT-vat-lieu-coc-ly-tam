@@ -9,7 +9,10 @@ import { sectionFigure, mnFigure, figureToSvg } from "./figures.js";
 import { calculate5574, VN_DEFAULTS } from "./vn.js";
 import { report5574 } from "./view5574.js";
 
-const DEFAULTS = { ...R5_DEFAULTS, ...VN_DEFAULTS };
+import { concrete, pcSteel, jis, cylinder, migrateMaterials } from "./materials.js";
+
+const DEFAULTS = { ...R5_DEFAULTS, ...VN_DEFAULTS, mixType:"PHC", jisType:"D" };
+const TEXT_KEYS = new Set(["cls","pcGrade","mixType","jisType"]);
 const STORE = "sct-coc-ly-tam.v1";
 const OPTIONAL = new Set(["t", "Dp", "N1", "dpc", "Ec"]);
 const INFO_DEFAULTS = { company: "Công ty CP Đầu tư Phan Vũ", project: "", pile: "", author: "", checker: "", date: "" };
@@ -23,6 +26,43 @@ let method = "r5";
 // ------------------------------------------------------------------ khởi tạo
 const doSel = form.elements.Do;
 doSel.innerHTML = DIAMETERS.map((d) => `<option value="${d}">${d}</option>`).join("");
+
+const fields = form.elements;
+for (const {B} of concrete) fields.B.add(new Option("B" + B, B));
+for (const [key, row] of Object.entries(pcSteel)) {
+  const label = row.family === "jis" ? "JIS G 3137 · D 1275/1420 (R5)"
+    : (row.family === "wire" ? "Dây " : "Thanh ") + row.grade + " · " + row.code;
+  fields.pcGrade.add(new Option(label,key));
+}
+fields.pcGrade.add(new Option("Nhập theo hồ sơ","custom"));
+
+function syncR5() {
+  const mix = fields.mixType.value, grade = fields.jisType.value;
+  const props = { fcu:cylinder[mix], ...jis[grade] };
+  for (const key of ["fcu","fpy","fpu"]) {
+    fields[key].readOnly = props[key] !== undefined;
+    if (fields[key].readOnly) fields[key].value = props[key];
+  }
+  $("#jis-ref").textContent = grade === "C" ? "Mẫu JP S 611-01 yêu cầu loại D hoặc tương đương. Kiểm tra lại điều kiện sử dụng loại C." : "";
+}
+
+function showMaterials(r) {
+  const m = r.materials, steel = m?.steel;
+  fields.Rb.value = m ? fmt(m.Rb,3) : "";
+  $("#rbt").value = m ? fmt(m.mix.Rbt) : "";
+  $("#mix-ref").textContent = m ? `Bảng 6 · Rb,n = ${m.mix.Rbn} MPa, Rbt,n = ${m.mix.Rbtn} MPa. Bảng 7 · Rb = ${m.mix.Rb} MPa × ${r.p.gammaB}.` : "";
+  $("#rs-used").value = m ? fmt(m.Rs) : "";
+  $("#es-used").value = m ? fmt(m.Es,0) : "";
+  $("#rs-used").parentElement.hidden = fields.pcGrade.value === "custom";
+  $("#es-used").parentElement.hidden = ["custom","jisD"].includes(fields.pcGrade.value);
+  $("#rs-edit").hidden = fields.pcGrade.value !== "custom";
+  $("#es-edit").hidden = !["custom","jisD"].includes(fields.pcGrade.value);
+  const ref = $("#pc-ref");
+  ref.classList.toggle("material-alert", steel?.family === "jis");
+  ref.textContent = !steel ? "Kiểm tra Rs và Es theo hồ sơ vật liệu."
+    : steel.family === "jis" ? "JIS G 3137, Bảng 4 · Giả thiết dùng 1275 MPa làm Rs,n theo (14). Rs = 1275/1,15. Thép này ngoài Bảng 13. Cần xác nhận việc áp dụng và Es theo hồ sơ."
+    : `Bảng 12 · Rs,n = ${steel.Rsn} MPa, Ø ${steel.diameters} mm. Rs theo Bảng 13, Es theo 6.2.3.3.`;
+}
 
 function today() {
   const d = new Date();
@@ -41,14 +81,15 @@ function setForm(state) {
 }
 
 function readForm() {
+  syncR5();
   const inp = {}, info = {};
   for (const el of form.elements) {
     if (!el.name) continue;
     if (el.dataset.info !== undefined) { info[el.name] = el.value.trim(); continue; }
     if (!(el.name in DEFAULTS)) continue;
-    if (el.name === "cls") { inp.cls = el.value; continue; }
+    if (TEXT_KEYS.has(el.name)) { inp[el.name] = el.value; continue; }
     const raw = el.value.trim();
-    if (raw === "") inp[el.name] = (OPTIONAL.has(el.name) || el.name in VN_DEFAULTS) ? null : DEFAULTS[el.name];
+    if (raw === "") inp[el.name] = (OPTIONAL.has(el.name) || el.name in VN_DEFAULTS || ["fcu","fpu","fpy"].includes(el.name)) ? null : DEFAULTS[el.name];
     else inp[el.name] = Number(raw);
   }
   return { inp, info, method };
@@ -63,17 +104,19 @@ function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE) || "null");
     if (saved) method = saved.method === "5574" ? "5574" : "r5";
-    if (saved) st = { inp: { ...st.inp, ...saved.inp }, info: { ...st.info, ...saved.info } };
+    if (saved) st = { inp: { ...st.inp, ...migrateMaterials(saved.inp || {}) }, info: { ...st.info, ...saved.info } };
   } catch { /* bỏ qua */ }
   // liên kết chia sẻ: #k=v&...
   if (location.hash.length > 1) {
     const q = new URLSearchParams(location.hash.slice(1));
     method = q.get("method") === "5574" ? "5574" : "r5";
     if (q.has("cls")) st = defaults();
+    const incoming = {};
     for (const [k, v] of q) {
-      if (k in DEFAULTS) st.inp[k] = k === "cls" ? v : v === "" ? null : Number(v);
-      else if (k in INFO_DEFAULTS) st.info[k] = v;
+      if (Object.hasOwn(DEFAULTS,k)) incoming[k] = TEXT_KEYS.has(k) ? v : v === "" ? null : Number(v);
+      else if (Object.hasOwn(INFO_DEFAULTS,k)) st.info[k] = v;
     }
+    Object.assign(st.inp, migrateMaterials(incoming));
   }
   return st;
 }
@@ -99,7 +142,7 @@ function updatePlaceholders(inp) {
   for (const [k, v] of Object.entries(ph)) form.elements[k].placeholder = v === null ? "N/A – cần nhập" : `${v} (bảng tra)`;
   form.elements.Ec.placeholder = `${Math.round(ecAIJ(Number(inp.fcu) || DEFAULTS.fcu))} (AIJ)`;
   for (const k of Object.keys(DEFAULTS)) {
-    if (OPTIONAL.has(k) || k in VN_DEFAULTS || k === "cls" || k === "Do") continue;
+    if (OPTIONAL.has(k) || k in VN_DEFAULTS || ["fcu","fpu","fpy"].includes(k) || k === "cls" || k === "Do") continue;
     const el = form.elements[k];
     if (el) el.placeholder = String(DEFAULTS[k]);
   }
@@ -116,6 +159,11 @@ function render() {
   const vn = method === "5574";
   const lang = $("#lang").value;
   const r = vn ? calculate5574(inp) : calculate(inp);
+  if (vn) showMaterials(r);
+  else if (!(inp.fpu >= inp.fpy && inp.fpy > 0))
+    r.errors.push("Nhập giới hạn bền và giới hạn chảy dương, với σpu ≥ σpy.");
+  else if (inp.jisType !== "custom" && !r.errors.length && !pcSteel.jisD.accepts(r.dpc))
+    r.errors.push("Đường kính không thuộc Bảng 2 JIS G 3137. Kiểm tra Ø hoặc chọn nhập thép theo hồ sơ.");
   if (vn && [...form.elements].some(el => el.validity?.badInput && !el.closest("[hidden]"))) {
     r.errors.push("Kiểm tra định dạng các ô số.");
   }
@@ -229,7 +277,7 @@ for (const button of methods) {
   };
 }
 form.addEventListener("submit", e => e.preventDefault());
-form.elements.B.addEventListener("input", () => { form.elements.Rb.value = ""; });
+
 let timer = 0;
 form.addEventListener("input", () => {
   clearTimeout(timer);

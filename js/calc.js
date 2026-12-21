@@ -6,6 +6,8 @@
 
 import { DP, SECTION, MCR_STD, Q_STD, SCE_STD, MU_RATIO, lookup } from "./data.js";
 
+import { cylinder, jis } from "./materials.js";
+
 export const DEFAULTS = {
   cls: "A",          // Loại cọc (cấp tải) A / AB / B / C
   Do: 400,           // Đường kính ngoài (mm)
@@ -13,14 +15,14 @@ export const DEFAULTS = {
   Dp: null,          // Đường kính vòng bố trí thép (mm) — để trống: theo bảng tra
   N1: null,          // Số thanh thép chủ — để trống: theo bảng tra
   dpc: null,         // Đường kính thép chủ (mm) — để trống: theo bảng tra
-  fcu: 80,           // Cường độ chịu nén đặc trưng (MPa), mẫu trụ 150x300
+  fcu: cylinder.PHC,           // Cường độ chịu nén đặc trưng (MPa), mẫu trụ 150x300
   kbt: 0.1,          // σbt = kbt·σcu
   kt: 0.08,          // σt = kt·σcu (8–15 %)
   Ec: 40000,         // Module đàn hồi bê tông (MPa) — để trống: tự tính theo AIJ
   eps_s: 0.00015,    // Hệ số co ngót
   psi: 2,            // Hệ số từ biến
-  fpu: 1420,         // Giới hạn bền thép DƯL (MPa)
-  fpy: 1275,         // Giới hạn chảy thép DƯL (MPa)
+  fpu: jis.D.fpu,         // Giới hạn bền thép DƯL (MPa)
+  fpy: jis.D.fpy,         // Giới hạn chảy thép DƯL (MPa)
   Ep: 200000,        // Module đàn hồi thép (MPa)
   k: 0.025,          // Hệ số chùng ứng suất
   kpi: 0.7,          // σpi = min(kpi·σpu, 0.8·σpy)
