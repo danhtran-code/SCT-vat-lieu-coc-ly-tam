@@ -1,0 +1,208 @@
+// Xuất file Excel (ExcelJS): bảng tính có công thức như sheet "Bang tinh" của file gốc,
+// bảng tổng hợp kết quả và bảng đường cong M-N.
+import { GROUPS, COEFS, STD_ROWS, getVal, unitText } from "./rows.js";
+import { texts } from "./report.js";
+import { plain } from "./fmt.js";
+
+const numFmt = (dec) => (dec === "e" ? "0.000E+00" : dec === null || dec === undefined ? "@" : dec === 0 ? "0" : `0.${"0".repeat(dec)}`);
+const thin = { style: "thin", color: { argb: "FF9AA5B1" } };
+const border = { top: thin, left: thin, bottom: thin, right: thin };
+const RED = "FFC00000";
+const BLUE = "FF143C6E";
+
+export async function exportXlsx(r, info, lang = "vi") {
+  const L = texts(lang);
+  const vi = lang !== "en";
+  const wb = new window.ExcelJS.Workbook();
+  wb.creator = info.author || "";
+  wb.created = new Date();
+
+  const sum = wb.addWorksheet(vi ? "Tong hop" : "Summary", { pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+  const ws = wb.addWorksheet(vi ? "Bang tinh" : "Calculation", { pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+  const mn = wb.addWorksheet("M-N");
+  const WS = `'${ws.name}'`;
+
+  // ---------------------------------------------------------------- Bảng tính
+  ws.columns = [{ width: 6 }, { width: 52 }, { width: 11 }, { width: 9 }, { width: 14 }, { width: 11 }, { width: 22 }];
+  ws.mergeCells("A1:G1"); ws.mergeCells("A2:G2");
+  ws.getCell("A1").value = L.title1;
+  ws.getCell("A2").value = L.title2;
+  for (const a of ["A1", "A2"]) {
+    ws.getCell(a).font = { bold: true, size: 13, color: { argb: BLUE } };
+    ws.getCell(a).alignment = { horizontal: "center" };
+  }
+  ws.getCell("A3").value = vi
+    ? "Ô chữ đỏ là dữ liệu nhập — sửa trực tiếp, các ô còn lại tự tính lại. Riêng Mu lấy từ sheet M-N (tính bằng chương trình), không tự cập nhật khi đổi dữ liệu."
+    : "Red cells are inputs — edit them and the other cells recalculate. Mu is taken from sheet M-N (computed by the web app) and does not update automatically.";
+  ws.mergeCells("A3:G3");
+  ws.getCell("A3").font = { italic: true, size: 9, color: { argb: "FF5A6470" } };
+  ws.getCell("A3").alignment = { wrapText: true };
+  ws.getRow(3).height = 26;
+
+  const head = vi ? ["TT", "Thông số", "Ký hiệu", "Đơn vị", "Giá trị", "Tỷ số", "Kiểm tra"] : ["No.", "Parameters", "Symbol", "Unit", "Value", "Ratio", "Check"];
+  const hr = ws.getRow(5);
+  hr.values = head;
+  hr.eachCell((c) => { c.font = { bold: true }; c.alignment = { horizontal: "center", vertical: "middle" }; c.border = border; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE4EBF3" } }; });
+
+  // lượt 1: định vị ô
+  const layout = [];
+  const addr = {};
+  let row = 6;
+  const sections = [
+    ...GROUPS.map((g) => ({ title: g[lang], rows: g.rows })),
+    { title: L.coefs, rows: COEFS.map((c) => ({ ...c, sym: "", coef: true })) },
+    { title: L.stds, rows: STD_ROWS.map((s) => ({ ...s, std: true })) },
+  ];
+  for (const s of sections) {
+    layout.push({ row: row++, group: s.title });
+    for (const rw of s.rows) { addr[rw.key] = `E${row}`; layout.push({ row: row++, rw }); }
+  }
+  const MN_FIRST = 5;
+  const muRow = MN_FIRST + 3; // điểm N = 0 trên sheet M-N
+  const sub = (tpl) => tpl.replace(/\{([\w.]+)\}/g, (_, k) => {
+    if (!addr[k]) throw new Error(`Excel: không tìm thấy ô cho {${k}}`);
+    return addr[k];
+  });
+
+  // công thức đặc biệt
+  const special = {
+    Ec: r.EcAuto ? "33500*0.95*(25/24)^2*({fcu}/60)^(1/3)" : null,
+    Mu: `'M-N'!D${muRow}`,
+  };
+  const INPUTS = new Set(["cls", "Do", "t", "Dp", "N1", "dpc", "fcu", "Ec", "eps_s", "psi", "fpu", "fpy", "Ep", "k", "L", "layers"]);
+
+  // [tỷ số, điều kiện đạt (F# = ô tỷ số), chữ khi không đạt, định dạng]
+  const NOK = vi ? "Không thỏa TCVN" : "Not satisfied";
+  const NOK2 = vi ? "Không đảm bảo" : "Not satisfied";
+  const checkF = {
+    sce: ["({sce}-{std.sce})/{std.sce}", "F#>=-0.05", vi ? "Không thỏa" : "Not satisfied", "0.0%"],
+    Mcr: ["{Mcr}/{std.Mcr}", "F#>=1", NOK, "0.00"],
+    Mu: ["{Mu}/{Mcr}", "F#>={std.ratio}", NOK, "0.00"],
+    Qs: ["{Qs}/{std.Q}", "F#>=1", NOK, "0.00"],
+    M1: ["{Mcr}/{M1}", "F#>{SF}", vi ? "Không đảm bảo – không cẩu móc C 2 đầu" : NOK2, "0.00"],
+    M2: ["{Mcr}/{M2}", "F#>{SF}", NOK2, "0.00"],
+    M3: ["{Mcr}/{M3}", "F#>{SF}", NOK2, "0.00"],
+  };
+
+  // lượt 2: ghi ô
+  const checkTxt = {};
+  let no = 0;
+  for (const it of layout) {
+    const xr = ws.getRow(it.row);
+    if (it.group) {
+      ws.mergeCells(`B${it.row}:G${it.row}`);
+      xr.getCell(2).value = it.group;
+      for (let c = 1; c <= 7; c++) {
+        const cell = xr.getCell(c);
+        cell.font = { bold: true };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF2F5F8" } };
+        cell.border = border;
+      }
+      continue;
+    }
+    const rw = it.rw;
+    const v = rw.coef ? Number(r.p[rw.key]) : getVal(r, rw.key);
+    if (!rw.coef && !rw.std) xr.getCell(1).value = ++no;
+    xr.getCell(2).value = rw[lang];
+    xr.getCell(3).value = plain(rw.sym || "");
+    xr.getCell(4).value = unitText(rw.unit, lang);
+    const c = xr.getCell(5);
+    const tpl = special[rw.key] !== undefined ? special[rw.key] : rw.xl;
+    const result = v === null || v === undefined || (typeof v === "number" && !Number.isFinite(v)) ? null : v;
+    if (tpl) c.value = { formula: sub(tpl), result: result ?? undefined };
+    else c.value = result;
+    c.numFmt = numFmt(rw.dec);
+    const isInput = INPUTS.has(rw.key) || rw.coef || rw.std;
+    c.font = isInput ? { bold: true, color: { argb: RED } } : { bold: ["Mcr", "Mu", "Ral", "Ras", "Pmax", "Ts", "Qs"].includes(rw.key) };
+    if (rw.chk && checkF[rw.chk] && r.checks[rw.chk]) {
+      const [fr, cond, nok, nf] = checkF[rw.chk];
+      xr.getCell(6).value = { formula: sub(fr), result: r.checks[rw.chk].ratio };
+      xr.getCell(6).numFmt = nf;
+      checkTxt[rw.chk] = r.checks[rw.chk].ok ? "OK" : nok;
+      const fg = `IF(${sub(cond).replace(/F#/g, `F${it.row}`)},"OK","${nok}")`;
+      xr.getCell(7).value = { formula: fg, result: checkTxt[rw.chk] };
+    }
+    for (let k = 1; k <= 7; k++) {
+      const cell = xr.getCell(k);
+      cell.border = border;
+      cell.alignment = { vertical: "middle", horizontal: k === 2 || k === 7 ? "left" : k === 5 || k === 6 ? "right" : "center", wrapText: k === 2 || k === 7 };
+    }
+  }
+  ws.views = [{ state: "frozen", ySplit: 5 }];
+
+  // ---------------------------------------------------------------- M-N
+  mn.columns = [{ width: 8 }, { width: 16 }, { width: 18 }, { width: 16 }];
+  mn.mergeCells("A1:D1");
+  mn.getCell("A1").value = L.figMN.replace(/^[^.]*\.\s*/, "");
+  mn.getCell("A1").font = { bold: true, size: 12, color: { argb: BLUE } };
+  mn.mergeCells("A2:D3");
+  mn.getCell("A2").value = vi
+    ? `εcu = ${r.p.eps_cu}; vùng nén 0.85σcu trên 0.9x; thép quy đổi 40 thanh trên vòng Dp; γm thép = ${r.p.gms}. Mu = M tại N = 0.`
+    : `εcu = ${r.p.eps_cu}; stress block 0.85σcu over 0.9x; PC-bars converted to 40 bars on Dp; steel γm = ${r.p.gms}. Mu = M at N = 0.`;
+  mn.getCell("A2").alignment = { wrapText: true, vertical: "top" };
+  mn.getCell("A2").font = { size: 9, italic: true };
+  const mh = mn.getRow(4);
+  mh.values = L.mnHead.map(plain);
+  mh.eachCell((c) => { c.font = { bold: true }; c.alignment = { horizontal: "center", wrapText: true }; c.border = border; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE4EBF3" } }; });
+  mh.height = 30;
+  r.mn.points.forEach((pt, i) => {
+    const xr = mn.getRow(MN_FIRST + i);
+    xr.values = [i + 1, pt.N, pt.x, pt.M];
+    xr.getCell(2).numFmt = "0.0"; xr.getCell(3).numFmt = "0.0"; xr.getCell(4).numFmt = "0.00";
+    for (let k = 1; k <= 4; k++) {
+      const cell = xr.getCell(k);
+      cell.border = border;
+      if (i === 3) { cell.font = { bold: true }; cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF6D6" } }; }
+    }
+  });
+
+  // ---------------------------------------------------------------- Tổng hợp
+  sum.columns = [{ width: 6 }, { width: 44 }, { width: 10 }, { width: 8 }, { width: 13 }, { width: 18 }];
+  sum.mergeCells("A1:F1"); sum.mergeCells("A2:F2");
+  sum.getCell("A1").value = L.title1;
+  sum.getCell("A2").value = L.title2;
+  for (const a of ["A1", "A2"]) { sum.getCell(a).font = { bold: true, size: 13, color: { argb: BLUE } }; sum.getCell(a).alignment = { horizontal: "center" }; }
+  let sr = 4;
+  for (const k of ["company", "project", "pile", "author", "checker", "date"]) {
+    if (!info[k]) continue;
+    sum.getCell(`A${sr}`).value = L.info[k];
+    sum.mergeCells(`A${sr}:B${sr}`);
+    sum.getCell(`A${sr}`).font = { bold: true };
+    sum.getCell(`C${sr}`).value = info[k];
+    sum.mergeCells(`C${sr}:F${sr}`);
+    sr++;
+  }
+  sr++;
+  const sh = sum.getRow(sr);
+  sh.values = L.resHead.map(plain);
+  sh.eachCell((c) => { c.font = { bold: true }; c.alignment = { horizontal: "center" }; c.border = border; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE4EBF3" } }; });
+  sr++;
+  const items = [["Ras", "Ras", "kN"], ["Ral", "Ral", "kN"], ["Pmax", "Pmax", "kN"], ["Ts", "Ts", "kN"], ["Qs", "Qs", "kN", "Qs"], ["Mcr", "Mcr", "kNm", "Mcr"], ["Mu", "Mu", "kNm", "Mu"]];
+  const rowOf = (key) => addr[key].slice(1);
+  items.forEach(([key, sym, unit, chk], i) => {
+    const xr = sum.getRow(sr);
+    xr.getCell(1).value = i + 1;
+    xr.getCell(2).value = L.res[i];
+    xr.getCell(3).value = sym;
+    xr.getCell(4).value = unit;
+    xr.getCell(5).value = { formula: `${WS}!${addr[key]}`, result: r[key] };
+    xr.getCell(5).numFmt = "0.0";
+    xr.getCell(5).font = { bold: true };
+    if (chk && r.checks[chk]) xr.getCell(6).value = { formula: `${WS}!G${rowOf(key)}`, result: checkTxt[chk] };
+    for (let k = 1; k <= 6; k++) {
+      const cell = xr.getCell(k);
+      cell.border = border;
+      cell.alignment = { horizontal: k === 2 ? "left" : k === 5 ? "right" : "center" };
+    }
+    sr++;
+  });
+  sr++;
+  sum.getCell(`A${sr}`).value = vi
+    ? `Cọc loại ${r.cls}, D${r.Do} × t${r.t}, ${r.N1} Ø${r.dpc}, σcu = ${r.fcu} MPa. Chi tiết xem sheet "${ws.name}" và "M-N".`
+    : `Class ${r.cls}, D${r.Do} × t${r.t}, ${r.N1} Ø${r.dpc}, σcu = ${r.fcu} MPa. See sheets "${ws.name}" and "M-N" for details.`;
+  sum.mergeCells(`A${sr}:F${sr}`);
+  sum.getCell(`A${sr}`).font = { italic: true, size: 9 };
+
+  const buf = await wb.xlsx.writeBuffer();
+  return new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}

@@ -1,0 +1,8 @@
+# File Excel gốc (tài liệu nội bộ) — không đưa lên repo công khai
+Ref/
+node_modules/
+.venv/
+__pycache__/
+*.pdf
+*.xlsx
+*.xlsm

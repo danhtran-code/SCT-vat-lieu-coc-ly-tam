@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCT vật liệu cọc ly tâm – TCVN 7888:2014</title>
+<meta name="description" content="Tính sức chịu tải theo vật liệu cọc bê tông ly tâm ứng lực trước theo TCVN 7888:2014, xuất báo cáo PDF và Excel.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Sức chịu tải vật liệu cọc bê tông ly tâm</h1>
+    <span class="sub">Theo TCVN 7888:2014 · tính ngay trên trình duyệt, không gửi dữ liệu đi đâu</span>
+  </div>
+  <div class="actions">
+    <label class="lang" title="Ngôn ngữ báo cáo">
+      Báo cáo
+      <select id="lang">
+        <option value="vi">Tiếng Việt</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+    <button id="btn-pdf" class="btn primary" type="button">Xuất PDF</button>
+    <button id="btn-xlsx" class="btn" type="button">Xuất Excel</button>
+    <button id="btn-link" class="btn ghost" type="button" title="Sao chép liên kết chứa số liệu đang nhập">Sao chép liên kết</button>
+  </div>
+</header>
+
+<main class="layout">
+  <form id="form" class="panel inputs" autocomplete="off">
+    <fieldset>
+      <legend>Cấu tạo cọc</legend>
+      <div class="grid2">
+        <label>Loại cọc (cấp tải)
+          <select name="cls">
+            <option>A</option><option>AB</option><option>B</option><option>C</option>
+          </select>
+        </label>
+        <label>Đường kính ngoài D<sub>o</sub> (mm)
+          <select name="Do"></select>
+        </label>
+      </div>
+      <p class="hint">Bốn ô dưới để trống thì lấy theo bảng thông số cọc điển hình TCVN 7888 (giá trị mờ trong ô).</p>
+      <div class="grid2">
+        <label>Chiều dày thành t (mm)<input name="t" type="number" step="any" min="0"></label>
+        <label>Đường kính vòng thép D<sub>p</sub> (mm)<input name="Dp" type="number" step="any" min="0"></label>
+        <label>Số thanh thép chủ N<sub>1</sub><input name="N1" type="number" step="1" min="1"></label>
+        <label>Đường kính thép Ø<sub>pc</sub> (mm)<input name="dpc" type="number" step="any" min="0"></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Bê tông</legend>
+      <div class="grid2">
+        <label>Cường độ nén σ<sub>cu</sub> (MPa)<input name="fcu" type="number" step="any" min="0"></label>
+        <label>Module đàn hồi E<sub>c</sub> (MPa)<input name="Ec" type="number" step="any" min="0"></label>
+        <label>σ<sub>bt</sub> / σ<sub>cu</sub><input name="kbt" type="number" step="any" min="0"></label>
+        <label>σ<sub>t</sub> / σ<sub>cu</sub> (0.08–0.15)<input name="kt" type="number" step="any" min="0"></label>
+        <label>Hệ số co ngót ε<sub>s</sub><input name="eps_s" type="number" step="any" min="0"></label>
+        <label>Hệ số từ biến ψ<input name="psi" type="number" step="any" min="0"></label>
+      </div>
+      <p class="hint">Để trống E<sub>c</sub> thì tự tính theo AIJ: E<sub>c</sub> = 3.35·10<sup>4</sup>·k<sub>1</sub>·k<sub>2</sub>·(γ/24)<sup>2</sup>·(σ<sub>cu</sub>/60)<sup>1/3</sup>.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Thép dự ứng lực</legend>
+      <div class="grid2">
+        <label>Giới hạn bền σ<sub>pu</sub> (MPa)<input name="fpu" type="number" step="any" min="0"></label>
+        <label>Giới hạn chảy σ<sub>py</sub> (MPa)<input name="fpy" type="number" step="any" min="0"></label>
+        <label>Module đàn hồi E<sub>p</sub> (MPa)<input name="Ep" type="number" step="any" min="0"></label>
+        <label>Hệ số chùng ứng suất k<input name="k" type="number" step="any" min="0"></label>
+        <label>σ<sub>pi</sub> / σ<sub>pu</sub><input name="kpi" type="number" step="any" min="0"></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Cẩu lắp, vận chuyển</legend>
+      <div class="grid2">
+        <label>Chiều dài cọc L<sub>c</sub> (m)<input name="L" type="number" step="any" min="0"></label>
+        <label>Số lớp cọc chất chồng<input name="layers" type="number" step="1" min="1"></label>
+        <label>Hệ số an toàn [K]<input name="SF" type="number" step="any" min="0"></label>
+        <label>Trọng lượng riêng γ (kN/m³)<input name="gamma" type="number" step="any" min="0"></label>
+      </div>
+    </fieldset>
+
+    <details>
+      <summary>Hệ số nâng cao</summary>
+      <div class="grid2">
+        <label>Hệ số điều chỉnh M<sub>cr</sub><input name="kMcr" type="number" step="any" min="0"></label>
+        <label>Hệ số điều chỉnh M<sub>u</sub><input name="kMu" type="number" step="any" min="0"></label>
+        <label>Hệ số điều chỉnh R<sub>al</sub><input name="kRa" type="number" step="any" min="0"></label>
+        <label>Hệ số vật liệu thép γ<sub>m</sub> (M-N)<input name="gms" type="number" step="any" min="0"></label>
+        <label>Biến dạng cực hạn ε<sub>cu</sub><input name="eps_cu" type="number" step="any" min="0"></label>
+      </div>
+      <p class="hint">Giá trị mặc định giống file Excel gốc (M<sub>cr</sub> nhân 0.8).</p>
+    </details>
+
+    <fieldset>
+      <legend>Thông tin trên báo cáo</legend>
+      <label>Đơn vị<input name="company" type="text" data-info></label>
+      <label>Công trình / dự án<input name="project" type="text" data-info></label>
+      <label>Tên / mã cọc<input name="pile" type="text" data-info placeholder="VD: PHC D400 A"></label>
+      <div class="grid2">
+        <label>Người lập<input name="author" type="text" data-info></label>
+        <label>Người kiểm tra<input name="checker" type="text" data-info></label>
+      </div>
+      <label>Ngày<input name="date" type="date" data-info></label>
+    </fieldset>
+
+    <button id="btn-reset" class="btn ghost wide" type="button">Đặt lại giá trị mặc định</button>
+  </form>
+
+  <section class="panel output">
+    <div id="errors" class="errors" hidden></div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="res" role="tab" type="button">Kết quả</button>
+      <button class="tab" data-tab="rep" role="tab" type="button">Xem trước báo cáo</button>
+    </nav>
+    <div id="tab-res" class="tabpane">
+      <div id="kpis" class="kpis"></div>
+      <div class="figs">
+        <div class="figbox"><div id="fig-sec"></div></div>
+        <div class="figbox wide"><div id="fig-mn"></div></div>
+      </div>
+      <div id="detail"></div>
+    </div>
+    <div id="tab-rep" class="tabpane" hidden>
+      <div id="report" class="report"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  Port từ bảng tính "SCTVL cọc ly tâm theo TCVN 7888 R5". Kết quả chỉ mang tính tham khảo, người thiết kế chịu trách nhiệm kiểm tra.
+</footer>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/exceljs.min.js" defer></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

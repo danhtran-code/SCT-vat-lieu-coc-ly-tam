@@ -1,0 +1,9 @@
+{
+  "name": "sct-vat-lieu-coc-ly-tam",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tính sức chịu tải vật liệu cọc bê tông ly tâm theo TCVN 7888:2014, chạy trên trình duyệt",
+  "scripts": { "test": "node tools/test_calc.mjs" },
+  "license": "UNLICENSED"
+}
