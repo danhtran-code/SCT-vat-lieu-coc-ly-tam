@@ -118,7 +118,17 @@ const links=calculate5574({...alt,Asw:100,Rsw:240})
 assert.equal(links.extra.ws,0)
 assert.equal(links.extra.qs.at(1000).steel,240)
 assert.equal(calculate5574({...alt,Asw:1,Rsw:200}).extra.qs.at(1000).steel,0)
-assert.equal(calculate5574({...alt,bw:null,hwork:null}).extra.qs,null)
+// Để trống b, h0: lấy quy đổi vành khăn theo JP S-601-05 (b = 0.8be, h0 = 7/8·(D − t/2))
+{
+  const auto=calculate5574({...alt,bw:null,hwork:null}).extra.qs;
+  assert.deepEqual(auto.src,{b:"JP",h:"JP"});
+  const D=alt.Do,t=alt.t,be=(1.19-1.24*t/D)*Math.PI*t*(D-t)/D;
+  assert.ok(Math.abs(auto.b-.8*be)<1e-9 && Math.abs(auto.h-7/8*(D-t/2))<1e-9);
+  assert.ok(auto.points.length>1);
+  const half=calculate5574({...alt,bw:200,hwork:null}).extra.qs;
+  assert.deepEqual(half.src,{b:"user",h:"JP"});
+  assert.equal(half.b,200);
+}
 for(const change of [{jack:1050},{bw:0},{bond:0}]){
   assert.ok(calculate5574({...alt,...change}).errors.length)
 }
@@ -166,5 +176,6 @@ assert.equal(batch.extra.serviceCases[2].ws,null)
 assert.equal(batch.extra.strength[0].limit.M,sample.limit.M)
 assert.deepEqual(summary.series[0].demands.map(d=>d.code),['IS1','IS3'])
 assert.ok(calculate5574({loads:{II:[{MD:-5}]}}).errors.length)
-assert.equal(report5574(calculate5574({QS:100}),{},'vi').summary.tables[1].rows[0].cells[7].includes('Thiếu'),true)
+// Không nhập b, h0: vẫn kiểm tra cắt nhờ quy đổi JP (D400 t65, chưa tính đai → Qu ≈ 44 kN < 100 kN)
+assert.equal(report5574(calculate5574({QS:100}),{},'vi').summary.tables[1].rows[0].cells[7],'Vượt Q')
 console.log("Tổ hợp độc lập và chế độ chỉ biểu đồ OK")

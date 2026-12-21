@@ -114,7 +114,14 @@ export function results(r,tr){
   }
   notes.push(tr("Cắt theo (88), (93)–(96), (98) và 8.1.3.3.2. Chỉ xét cách gối ≥ 2,5h0. Cần xác nhận b, h0 quy đổi, cấu tạo 10.3 và đai hữu hiệu cho vành khăn. Qsw = 0 nếu thiếu dữ liệu hoặc không đạt (96). Chưa kiểm tra mô men trên tiết diện nghiêng.",
     "Shear per (88), (93)–(96), (98) and 8.1.3.3.2 at ≥ 2.5h0 from supports. Verify effective annular dimensions, links and detailing per 10.3. No link credit if incomplete or (96) fails. Inclined section bending excluded.")+
-    " b/h0 = "+fmt(p.bw)+"/"+fmt(p.hwork)+" mm, Asw = "+fmt(p.Asw)+" mm², sw = "+fmt(p.sw)+" mm, Rsw = "+fmt(p.Rsw)+" MPa.");
+    " b/h0 = "+fmt(e.qs?.b??p.bw)+"/"+fmt(e.qs?.h??p.hwork)+" mm, Asw = "+fmt(p.Asw)+" mm², sw = "+fmt(p.sw)+" mm, Rsw = "+fmt(p.Rsw)+" MPa.");
+  if(e.qs||e.ql)notes.push(tr(
+    "Đường N–Q: đầu nén về Q = 0 khi σm = Rb (φn = 0). Đầu kéo dừng ở σt = Rbt (φn = 0,5), giới hạn áp dụng của 8.1.3.3.2; từ đó vẽ đoạn thẳng đứng xuống Q = 0 vì tiêu chuẩn không cho tính khả năng chịu cắt khi σt > Rbt.",
+    "N–Q curve: the compression end reaches Q = 0 at σm = Rb (φn = 0). The tension end stops at σt = Rbt (φn = 0.5), the limit of 8.1.3.3.2, and is closed by a vertical segment to Q = 0 since the standard gives no shear capacity for σt > Rbt."));
+  const qa=e.qs?.auto;
+  if(qa&&(e.qs.src.b==="JP"||e.qs.src.h==="JP"))notes.push(tr(
+    "b, h0 để trống được lấy theo quy đổi tiết diện vành khăn của JP S-601-05 mục (4)(e): b = 0,80·be, h0 = j = 7/8·(D − t/2), với be = α·π·t·(D − t)/D, α = 1,19 − 1,24·t/D = "+fmt(qa.alpha,3)+"; be = "+fmt(qa.be,1)+" mm, d = "+fmt(qa.d,1)+" mm. TCVN 5574 không quy định tiết diện vành khăn; đây là giả thiết thiết kế, cần người thiết kế xác nhận.",
+    "Blank b, h0 are taken from the annular-section conversion of JP S-601-05 clause (4)(e): b = 0.80·be, h0 = j = 7/8·(D − t/2), where be = α·π·t·(D − t)/D, α = 1.19 − 1.24·t/D = "+fmt(qa.alpha,3)+"; be = "+fmt(qa.be,1)+" mm, d = "+fmt(qa.d,1)+" mm. TCVN 5574 has no provision for annular sections; this is a design assumption to be confirmed by the designer."));
   const head=[tr("Đại lượng","Quantity"),tr("Đơn vị","Unit"),tr("Giá trị","Value"),tr("Giới hạn","Limit"),tr("Kết quả","Result")];
   const blocks=[{t:"pagebreak"},...tables,{t:"h1",s:tr("Tổng hợp kiểm tra tiết diện","Section checks")},
     {t:"table",head,cols:[42,16,22,22,22],align:["l","c","r","r","c"],small:true,rows:rows.map(cells=>({cells}))},

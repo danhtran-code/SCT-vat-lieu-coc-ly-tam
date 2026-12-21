@@ -37,8 +37,12 @@ for(const base of [{bw:130,hwork:300,wS:.2,wD:.1},example1100]) {
   assert.ok(three.overAxial&&!four.overAxial);
   assert.equal(c.extra.serviceCases[1].full.cracked,true);
   for(const q of [c.extra.qs,c.extra.ql]){
-    close(q.points[0].phi,.5);
+    assert.equal(q.points[0].capacity,0);
+    assert.equal(q.points[0].N,q.points[1].N);
+    close(q.points[1].phi,.5);
+    assert.ok(q.points[1].capacity>0);
     assert.equal(q.at(q.points[0].N-1),null);
+    assert.equal(q.points.at(-1).capacity,0);
   }
   for(const lang of ["vi","en"]){
     const view=report5574(c,{},lang);
@@ -48,7 +52,7 @@ for(const base of [{bw:130,hwork:300,wS:.2,wD:.1},example1100]) {
       assert.ok(s.points.some(pt=>pt.N<0),s.id);
       assert.ok(s.points.some(pt=>pt.N===0));
       s.points.forEach((pt,i)=>{
-        if(i)assert.ok(pt.N>s.points[i-1].N);
+        if(i)assert.ok(pt.N>s.points[i-1].N||(s.points[i-1].closing&&pt.N===s.points[i-1].N));
         assert.ok((pt.M??pt.capacity)>=0);
       });
     }

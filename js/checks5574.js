@@ -46,11 +46,20 @@ export function prestress(g,args){
 export function phiN(x){
   return x<0||x>1?null:x<=.25?1+x:x<=.75?1.25:5*(1-x);
 }
+// Tiết diện chữ nhật quy đổi của vành khăn khi tính cắt, theo JP S-601-05 mục (4)(d),(e):
+// Qu = 0.80·be·j·{…}, be = α·A/D, α = 1.19 − 1.24·t/D, A = π·t·(D − t), d = D − t/2, j = 7/8·d.
+// Giữ cả hệ số 0.80 và cánh tay đòn j: b = 0.80·be, h0 = j.
+export function shearSection(Do,t){
+  const A=Math.PI*t*(Do-t), alpha=1.19-1.24*t/Do, be=alpha*A/Do, d=Do-t/2, j=7/8*d;
+  return {A,alpha,be,d,j,b:.8*be,h:j};
+}
 // 8.1.3.2, 8.1.3.3, simplified check (93) away from supports.
-// b and h0 must be supplied for the effective section, not inferred from D.
+// Ô b, h0 để trống thì lấy theo shearSection (JP S-601-05); người dùng có thể nhập đè.
 function shear(g,model,factor){
-  const {bw:b,hwork:h,Asw,Rsw,sw,gammaB}=g.p;
-  if(b==null&&h==null)return null;
+  const {Asw,Rsw,sw,gammaB}=g.p;
+  const auto=shearSection(g.Do,g.t);
+  const b=g.p.bw??auto.b, h=g.p.hwork??auto.h;
+  const src={b:g.p.bw==null?"JP":"user",h:g.p.hwork==null?"JP":"user"};
   requireData(b>0&&b<=g.Do&&h>0&&h<g.Do,'Kiểm tra b và h₀ quy đổi cho lực cắt.');
   const R=g.p.Rb*factor,T=g.materials.mix.Rbt*gammaB*factor;
   const q=Asw>0&&Rsw>0&&sw>0?Asw*Rsw/sw:0;
@@ -75,7 +84,9 @@ function shear(g,model,factor){
   const min=Math.max(model.min,(-T*g.pre.Ared-.9*g.pre.P)/1000);
   const points=[...Array.from({length:40},(_,i)=>at(min*((40-i)/40))),
     ...Array.from({length:101},(_,i)=>at(max*(i/100)))].filter(Boolean);
-  return {at,points,q,use};
+  // 8.1.3.3.2 chỉ cho φn tới σt = Rbt: đóng đường cong bằng đoạn thẳng đứng xuống Q = 0 tại giới hạn này.
+  if(points.length)points.unshift({...points[0],capacity:0,strip:0,concrete:0,steel:0,spacing:0,phi:0,closing:true});
+  return {at,points,q,use,b,h,src,auto};
 }
 
 function service(g,model){

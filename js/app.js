@@ -9,6 +9,7 @@ import { reportToHtml } from "./render-html.js";
 import { sectionFigure, mnFigure, figureToSvg } from "./figures.js";
 
 import { calculate5574, VN_DEFAULTS } from "./vn.js";
+import { shearSection } from "./checks5574.js";
 import { report5574 } from "./view5574.js";
 
 import { concrete, pcSteel, jis, cylinder, migrateMaterials } from "./materials.js";
@@ -198,6 +199,11 @@ function render() {
   const vn = method === "5574";
   const lang = $("#lang").value;
   const r = vn ? calculate5574(inp) : calculate(inp);
+  if (vn && r.Do > 0 && r.t > 0) {
+    const q = shearSection(r.Do, r.t);
+    fields.bw.placeholder = `${fmt(q.b, 0)} (JP: 0,8·be)`;
+    fields.hwork.placeholder = `${fmt(q.h, 0)} (JP: 7/8·d)`;
+  }
   fields.sp.readOnly=inp.jack!=null;
   fields.rcLoss.readOnly=inp.jack!=null;
   $("#effective").textContent=vn&&inp.jack!=null?
@@ -241,7 +247,7 @@ function render() {
   if (vn) {
     $("#kpis").hidden = r.designOnly;
     $(".figs").hidden = r.designOnly;
-    const missing = !r.extra.qs ? " Nhập b và h₀ quy đổi để dựng đường N–Q." : "";
+    const missing = "";
     $("#load-output").innerHTML = r.designOnly
       ? '<p class="design-mode">Chế độ biểu đồ · Chưa có tổ hợp khác 0. Không kiểm tra tải.'+missing+'</p>'
       : reportToHtml(view.summary.tables);
