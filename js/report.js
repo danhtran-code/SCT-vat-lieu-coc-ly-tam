@@ -2,7 +2,7 @@
 // dựng thành danh sách khối để vẽ ra HTML (xem trước) và PDF.
 import { fmt } from "./fmt.js";
 import { GROUPS, STD_ROWS, COEFS, getVal, unitText } from "./rows.js";
-import { sectionFigure, mnFigure } from "./figures.js";
+import { sectionFigure, mnFigure, interaction } from "./figures.js";
 
 const T = {
   vi: {
@@ -24,7 +24,7 @@ const T = {
     kRa: (k) => `hệ số điều chỉnh R_{al} = ${k}.`,
     pmax: "Theo TCVN 7888:2014, sức chịu tải làm việc thực tế tối đa của cọc khi đưa vào thi công không vượt quá 80 % sức chịu tải làm việc ngắn hạn theo vật liệu cọc:",
     s22: "Khả năng chịu kéo",
-    s22p: "Khả năng chịu kéo của vật liệu cọc được xác định theo giả thiết cọc bị phá hủy khi bị mất ứng suất hữu hiệu:",
+    s22p: "Bảng R5 lấy mốc kéo Ts khi lực kéo triệt tiêu lực nén trước hữu hiệu.",
     s3: "TÍNH TOÁN KHẢ NĂNG CHỊU CẮT CỦA CỌC",
     s3p: "Khả năng chịu cắt của cọc xác định theo công thức của Hiệp hội Bê tông Nhật Bản:",
     I: "I là moment quán tính của tiết diện cọc:",
@@ -89,7 +89,7 @@ const T = {
     kRa: (k) => `adjustment factor for R_{al} = ${k}.`,
     pmax: "According to TCVN 7888:2014, the maximum working load of the pile during construction shall not exceed 80 % of the short-term axial capacity governed by the pile material:",
     s22: "Tensile capacity",
-    s22p: "The tensile capacity of the pile material is determined on the assumption that the pile fails when the effective prestress is completely lost:",
+    s22p: "Ts denotes the axial load cancelling effective prestress in R5.",
     s3: "CALCULATION OF PILE SHEAR CAPACITY",
     s3p: "The shear capacity of the pile is determined according to the formula of the Japan Concrete Institute:",
     I: "I is the moment of inertia of the pile section:",
@@ -151,6 +151,23 @@ export function checkText(r, chk, lang) {
   if (chk === "Mcr") return `Mcr/Mcr,tc = ${fmt(c.ratio, 2)} · ${ok}`;
   if (chk === "Qs") return `Qs/Qtc = ${fmt(c.ratio, 2)} · ${ok}`;
   return `K = ${fmt(c.ratio, 2)} · ${c.ok ? "OK" : lang === "en" ? "Not satisfied" : "Không đảm bảo"}`;
+}
+
+export function r5Tension(r,lang="vi") {
+  const en=lang==="en",d=r.mn.demand;
+  const note=en?"Negative N denotes tension. The extension beyond −Ts uses the R5 steel law. It is not an allowable tensile load under TCVN 7888. Verify anchorage and joints separately."
+    :"N âm là kéo. Đoạn sau −Ts dùng quan hệ ứng suất của thép R5. Nmin không phải tải kéo cho phép theo TCVN 7888. Kiểm tra riêng neo và mối nối.";
+  const lines=[{t:"note",s:note},{t:"eq",lines:["N_{min} = −A_{p}·σ_{pu}/(1000·γ_{m}) = "+fmt(r.mn.Nmin)+" kN"]}];
+  if(d){
+    const label=d.limit==null?(en?"Outside N range":"Ngoài miền N"):d.M>d.limit?(en?"Moment exceeded":"Vượt M"):(en?"Inside curve":"Trong đường bao");
+    const axial=d.exceedsTs?(en?"Beyond −Ts":"Vượt mốc −Ts"):"—";
+    lines.push({t:"table",head:["N (kN)","|M| (kN·m)","Mu (kN·m)","N–M","Ts"],cols:[28,30,30,40,35],align:["r","r","r","c","c"],
+      rows:[{cells:[fmt(d.N),fmt(d.M),fmt(d.limit),label,axial]}]});
+  }
+  const series={id:"R5",color:"#075586",points:r.mn.points.filter(pt=>pt.N<=0),
+    demands:d?.N<0?[{...d,code:"N–M"}]:[],signLabel:en?"N < 0 tension":"N < 0 kéo"};
+  lines.push({t:"fig",fig:interaction([series]),width:140,caption:en?"R5 · Tensile branch":"R5 · Miền kéo và kéo lệch tâm"});
+  return lines;
 }
 
 export function buildReport(r, info, lang = "vi") {
@@ -270,6 +287,7 @@ export function buildReport(r, info, lang = "vi") {
   B.push({ t: "p", s: L.where });
   B.push({ t: "li", s: `${L.s44w}${p.gms}.` });
   B.push({ t: "fig", fig: mnFigure(r, lang), caption: L.figMN, width: 165 });
+  B.push(...r5Tension(r,lang));
   const mnRows = r.mn.points.map((pt, i) => ({
     bold: Math.abs(pt.N) < 1e-9,
     cells: [String(i + 1), f(pt.N, 1), f(pt.x, 1), f(pt.M, 1)],

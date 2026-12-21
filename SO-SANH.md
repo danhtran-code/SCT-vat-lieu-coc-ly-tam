@@ -27,11 +27,20 @@
 - JP S 611-01, 6.5.1 yêu cầu thép loại D hoặc tương đương. [JIS G 3137:2020](https://kikakurui.com/g3/G3137-2020-01.html) quy định đường kính trong Bảng 2 và cơ tính trong Bảng 4. Dòng D có giới hạn chảy tối thiểu 1275 MPa và giới hạn bền tối thiểu 1420 MPa. Khi chọn JIS D trong tab 5574, ứng dụng giả thiết dùng 1275 MPa làm Rs,n và chia 1,15 theo công thức (14). Bảng 13 không có dòng JIS D. Cần xác nhận riêng tính phù hợp của thép và Es. Tab 5574 dùng diện tích danh định Bảng 5 của JIS G 3137 cho thép JIS D. Tab R5 giữ diện tích hình tròn.
 - [TCVN 7888:2014, mục 6.2](https://www.phanvu.vn/Data/Sites/1/media/tieu-chuan/tcvn-7888-2014-coc-be-tong-ly-tam-ust.pdf) quy định cường độ tối thiểu mẫu trụ 150 × 300 mm. Tab R5 dùng 60 MPa cho PC, 80 MPa cho PHC và NPH. Các tỷ lệ chịu kéo trong R5 vẫn là hệ số của bảng tính.
 
+## Miền chịu kéo
+
+N dương khi nén và âm khi kéo. Mô men và lực cắt nhập theo trị tuyệt đối. Không dùng các đường này cho mỏi hay tải đổi dấu lặp lại.
+
+- **7888 · JIS (R5)**. Phụ lục B của [TCVN 7888:2014](https://www.phanvu.vn/Data/Sites/1/media/tieu-chuan/tcvn-7888-2014-coc-be-tong-ly-tam-ust.pdf) quy định sức kháng nén. Kéo là phần mô hình R5. Giữ mốc Ts = σce Ac / 1000. Từ −Ts đến giới hạn kéo đều, giải lại cân bằng với khối nén và luật thép R5. Khi x tiến đến 0, không còn bê tông nén và mỗi thanh quy đổi đạt σpu/γm. Điểm cuối là Nmin = −Ap σpu / (1000 γm), M = 0. Đây là giới hạn lý thuyết theo luật ứng suất có chặn của R5, chưa kiểm tra biến dạng đứt, neo và mối nối. Không dùng Nmin để thay Ts hoặc duyệt tải kéo.
+- **5574 · TTGH I**. Theo [TCVN 5574:2018](https://qlcl.gxd.vn/tieu-chuan/tcvn-5574-2018), mục 9.2.4, quét mặt phẳng biến dạng từ kéo đều đến nén đều. Khi không còn vùng nén, chỉ các thanh thép tham gia cân bằng. Tại mỗi N lấy M nhỏ hơn của hai trường hợp γsp. Kéo đúng tâm kiểm tra thêm theo (52), dùng tổng Rs As của từng nhóm thép. Mốc này có thể thấp hơn trị tuyệt đối Nmin của đường phi tuyến do mô hình thép PC cho phép ứng suất đến 1,1Rs. Không kết luận đạt chỉ theo vị trí điểm trên hình.
+- **5574 · TTGH II**. Dùng (87) khi cả hai biên bê tông cùng kéo và 9.3.2.2.5 để dựng đường hình thành nứt. Kiểm tra riêng kéo đúng tâm theo 9.3.2.2.4 và (165) với T165 = Ared Rbt,ser / 1000. Nếu đã vượt (165) nhưng đường phi tuyến chưa cho nứt, không gán bề rộng bằng 0. Với tiết diện đã nứt và không còn vùng nén, giải cân bằng lực và mô men trên thép. Khi kéo dùng φ3 = 1,2 theo 8.2.2.3.1. Khi nứt do kéo đúng tâm vượt đường phi tuyến dùng ψs = 1. Khi vượt miền ứng suất thép thì không báo đạt bề rộng nứt.
+- **5574 · N–Q**. Ứng suất trung bình có kể đến lực nén trước. Nếu ứng suất tổng là kéo, dùng φn = 1 − σt/(2 Rbt) trong phạm vi 0 < σt ≤ Rbt theo 8.1.3.3.2. Không ngoại suy ngoài miền, không dựng đường nếu thiếu b hoặc h₀ quy đổi. Các đường W cũng dừng khi không tìm được nghiệm hợp lệ.
+
 ## Ví dụ kiểm tra sau đối chiếu
 
 PRC D1100, t140, vòng 980 mm, 22 PC Ø12,6 và 22 RC Ø16 CB400-V. Với dữ liệu minh họa trong js/example5574.js, Ap = 2750 mm². Tại N bằng 0, mô men giới hạn ngắn hạn xấp xỉ 2091,15 kN·m, dài hạn 2046,34 kN·m và mô men hình thành nứt 986,65 kN·m.
 
-- Chương trình chặn N ở mốc nén đều, không khai thác phần đường cong cao hơn mốc này. Đường vẽ nối 101 điểm, kiểm tra tại N nhập giải riêng bằng chia đôi.
+- Chương trình chặn N ở mốc nén đều, không khai thác phần đường cong cao hơn mốc này. Đường N–M cực hạn nối 141 điểm, kiểm tra tại N nhập giải riêng bằng chia đôi.
 - Thử 600 và 2400 dải tại 100 mức N cho mỗi B60, B80, B100, giữ nguyên Rb để tách ảnh hưởng của biến dạng. Chênh lệch M lớn nhất dưới 0,001 kN·m trong thử nghiệm này. Đây là kiểm tra hội tụ, chưa phải thẩm tra độc lập.
 
 ## PRC và phạm vi kiểm tra

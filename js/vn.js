@@ -44,38 +44,42 @@ export function section({D,t,P,n,d,B,R,S,E,p,pcArea,ns=0,ds=16,Ds=P,grade=400,ph
    strips.push([y-r/count,next-prev])
    prev=next
  }
- // q = bottom / top strain. Scale down if the most stretched bar governs.
+ // Rotate the strain plane from uniform tension (-1) to uniform compression (+1).
+ // Normalising by the top strain alone would omit fully tensile sections.
  const lowest=Math.min(...bars)
  const lowPassive=Math.min(...passive.map(b=>b.y))
  function state(q){
-   const f=y=>1-(1-q)*(r-y)/D
+   const upper=Math.min(1,1+2*q),lower=Math.max(-1,2*q-1)
+   const f=y=>upper+(lower-upper)*(r-y)/D
    const cap=ns && f(lowPassive)<0 ? .025/-f(lowPassive):Infinity
-   const top=Math.min(cap,u-(u-.002)*Math.max(q,0),f(lowest)<0?(.015-p/E)/-f(lowest):Infinity)
-   const concrete=y=>R*Math.max(0,Math.min(1,top*f(y)/.0015))
+   const compression=upper>0?(u-(u-.002)*Math.max(lower/upper,0))/upper:Infinity
+   const scale=Math.min(cap,compression,f(lowest)<0?(.015-p/E)/-f(lowest):Infinity)
+   const top=scale*upper,bottom=scale*lower
+   const concrete=y=>R*Math.max(0,Math.min(1,scale*f(y)/.0015))
    let N=0,M=0
    for(const [y,da] of strips){
      const F=da*concrete(y)
      N+=F; M+=F*y
    }
    for(const y of bars){
-     const e=p/E-top*f(y),e1=.9*S/E
+     const e=p/E-scale*f(y),e1=.9*S/E
      const stress=e<=e1?E*e:S*Math.min(1.1,.9+.1*(e-e1)/(.002+.1*S/E))
      const F=a*(stress+concrete(y))
      N-=F; M-=F*y
    }
    for(const {y} of passive){
-     const stress=Math.max(-fy,Math.min(fy,200000*top*f(y)))
+     const stress=Math.max(-fy,Math.min(fy,200000*scale*f(y)))
      const F=as*(stress-concrete(y))
      N+=F; M+=F*y
    }
-   return {N:N/1000,M:Math.abs(M)/1e6,top,bottom:q*top}
+   return {N:N/1000,M:Math.abs(M)/1e6,top,bottom}
  }
- const max=state(1).N
- if(!(max>0)||state(-100).N>=0)throw Error('Không tìm được miền chịu nén.')
+ const max=state(1).N,min=state(-1).N
+ if(!(max>0)||!(min<0))throw Error('Không tìm được miền chịu nén.')
  function at(N){
-   if(!(N>=0&&N<=max))return null
-   if(N===max)return state(1)
-   let l=-100,b=1
+   if(!(N>=min&&N<=max))return null
+   if(N===min||N===max)return {...state(N===min?-1:1),M:0}
+   let l=-1,b=1
    for(let i=0;i<45;i++){
      const q=(l+b)/2
      if(state(q).N<N)l=q
@@ -83,7 +87,7 @@ export function section({D,t,P,n,d,B,R,S,E,p,pcArea,ns=0,ds=16,Ds=P,grade=400,ph
    }
    return state((l+b)/2)
  }
- return {max,at,Ac,Ap:n*a,u,bars,passive,As,fy,offset}
+ return {min,max,at,Ac,Ap:n*a,u,bars,passive,As,fy,offset}
 }
 
 
@@ -93,12 +97,13 @@ export const VN_DEFAULTS = { ...checkDefaults, ns:0, ds:16, Ds:null, grade:400, 
 export function designSection(args,sp){
   const models=[.9,1.1].map(k=>section({...args,p:sp*k}))
   const max=Math.min(...models.map(m=>m.max))
+  const min=Math.max(...models.map(m=>m.min))
   function at(N){
-    if(!(N>=0&&N<=max))return null
+    if(!(N>=min&&N<=max))return null
     const [a,b]=models.map(m=>m.at(N))
     return a.M<b.M?{...a,k:.9}:{...b,k:1.1}
   }
-  return {...models[0],max,at}
+  return {...models[0],min,max,at}
 }
 
 export function calculate5574(input) {
@@ -128,20 +133,18 @@ export function calculate5574(input) {
   } catch (e) {
     return { ...g, errors: [e.message] };
   }
-  const { Ac, Ap, u, max, at, As, fy, passive, offset } = model;
-  const points = Array.from({ length:101 }, (_,i) => {
-    const N = max * (i/100);
-    const pt = at(N);
-    return { ...pt, N, M:i === 100 ? 0 : pt.M };
-  });
+  const { Ac, Ap, u, min, max, As, fy, passive, offset } = model;
+  function envelope({min,max,at}) {
+    const forces = [
+      ...Array.from({length:40},(_,i)=>min*((40-i)/40)),
+      ...Array.from({length:101},(_,i)=>max*(i/100))
+    ];
+    return forces.map(N=>({...at(N),N}));
+  }
+  const points=envelope(model),longPoints=envelope(long);
   const first=extra.strength.find(c=>c.id==="IS");
   const designOnly=!extra.strength.length&&!extra.serviceCases.length;
-  const longPoints=Array.from({length:101},(_,i)=>{
-    const N=long.max*(i/100);
-    const pt=long.at(N);
-    return {...pt,N,M:i===100?0:pt.M};
-  });
-  return { ...g, extra, longPoints, designOnly, Ac, Ap, As, fy, passive, offset, u, max,
-    limit:first?.limit??null, ok:first?!!first.limit && first.M<=first.limit.M:null,
+  return { ...g, extra, longPoints, min, designOnly, Ac, Ap, As, fy, passive, offset, u, max,
+    limit:first?.limit??null, ok:first?!first.overAxial && !!first.limit && first.M<=first.limit.M:null,
     mn:{points} };
 }

@@ -9,6 +9,7 @@ import { DP, SECTION, MCR_STD, Q_STD, SCE_STD, MU_RATIO, lookup } from "./data.j
 import { cylinder, jis } from "./materials.js";
 
 export const DEFAULTS = {
+  r5N: 0, r5M: 0,
   cls: "A",          // Loại cọc (cấp tải) A / AB / B / C
   Do: 400,           // Đường kính ngoài (mm)
   t: null,           // Chiều dày thành (mm) — để trống: lấy theo bảng tra
@@ -147,9 +148,20 @@ export function calculate(input) {
   };
 
   // ---------------------------------------------------------------- M-N cực hạn
+  if (!(p.gms>0 && fpu>0 && Ap>0 && Ts>0 && Ts<Ap*fpu/p.gms/1000 && p.eps_cu>sce/Ec))
+    errors.push("Kiểm tra thép PC, hệ số γm, biến dạng và ứng suất hữu hiệu. Cần 0 < Ts < Ap·σpu/γm.");
   const mn = errors.length ? null : mnCurve(base, p);
   const Mu = mn ? mn.Mu * num(p.kMu) : NaN;
   if (mn) for (const pt of mn.points) pt.M *= num(p.kMu);
+
+  if (!Number.isFinite(p.r5N)||!Number.isFinite(p.r5M)||p.r5M<0)
+    errors.push("Nhập lực dọc có dấu và trị tuyệt đối mô men không âm.");
+  if (mn && !errors.length && (p.r5N || p.r5M)) {
+    const N=p.r5N, M=p.r5M;
+    const x=N>mn.Nmin && N<=mn.Nmax ? solveX(N,base,p) : NaN;
+    const limit=N===mn.Nmin ? 0 : Number.isFinite(x) ? sectionForces(x,base,p).M*num(p.kMu) : null;
+    mn.demand={N,M,limit,exceedsTs:N < -Ts};
+  }
 
   // ---------------------------------------------------------------- vận chuyển
   const L = num(p.L), layers = num(p.layers), SF = num(p.SF);
@@ -254,15 +266,20 @@ export function solveX(N, s, p) {
 }
 
 export function mnCurve(s, p) {
-  const Nmin = -s.Ts;                                              // AB38
+  const originalMin = -s.Ts;                                              // AB38
   const Nmax = (0.85 * s.fcu * s.Ac) / 1000 - (s.spt * s.Ap) / 1000; // AB39
   const Ns = [];
-  for (let i = 0; i <= 3; i++) Ns.push(Nmin + (i * (0 - Nmin)) / 3);
+  // x → 0: compression block vanishes, all equivalent bars reach fpu/γm.
+  const Nmin = -s.Ap * s.fpu / p.gms / 1000;
+  const count = Nmin < originalMin ? 12 : 0;
+  for (let i = 0; i < count; i++) Ns.push(Nmin + i*(originalMin-Nmin)/count);
+  for (let i = 0; i <= 3; i++) Ns.push(originalMin + (i * (0 - originalMin)) / 3);
   for (let j = 1; j <= 12; j++) Ns.push((j * Nmax) / 12);
   const points = Ns.map((N) => {
+    if (N === Nmin) return { N, x:0, M:0 };
     const x = solveX(N, s, p);
     const r = Number.isFinite(x) ? sectionForces(x, s, p) : null;
     return { N, x, M: r ? r.M : NaN };
   });
-  return { Nmin, Nmax, points, Mu: points[3].M };
+  return { Nmin, Nmax, points, originalMin, Mu: points[count+3].M };
 }

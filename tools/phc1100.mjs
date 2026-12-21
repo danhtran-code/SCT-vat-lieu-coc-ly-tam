@@ -77,7 +77,7 @@ const r=calculate5574({...example1100,N1:base.n,ns});
 assert.deepEqual(r.errors,[]);
 const view=report5574(r,{},"vi");
 for(const [i,line] of data.entries()){
-  const actual=view.series[i].points;
+  const actual=view.series[i].points.filter(pt=>pt.N>=0);
   assert.equal(actual.length,line.length);
   for(const [j,v] of line.entries()){
     assert.ok(Math.abs(v.N-actual[j].N)<.1 && Math.abs(v.M-actual[j].M)<.1);
@@ -92,10 +92,10 @@ const html=`<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="vie
 <aside>Ví dụ kiểm tra thuật toán theo TCVN 5574:2018. Chưa đủ dữ liệu để kết luận thiết kế. Tính độc lập với số liệu nhập ở trang chính.</aside>
 <p>Bản vẽ mẫu Phan Vũ PHC-C1100-D-CO11260000 · D ngoài/trong 1100/820 mm · ${base.n} PC Ø12,6 trên vòng Ø980 · đai đơn Ø8 a80 ngoài vùng tăng cường. Bỏ 10Ø16 gia cường cục bộ ở đầu cọc. A vành = ${fmt(A)} mm², A PC danh định theo JIS G 3137, Bảng 5 = ${fmt(Ap)} mm².</p>
 ${prc?'<p><strong>Phương án PRC giả định</strong> · Thay 22 trong 44 thanh PC bằng 22Ø16 CB400-V liên tục trên vòng Ø980, một thanh ở đỉnh, PC và RC xen kẽ. Chưa có ứng suất nén ban đầu trong RC, tạm lấy 0 MPa. Aₛ = '+fmt(As)+' mm². Eₛ = 200 000 MPa. Thép thường hai đoạn, giới hạn 350 MPa ở TTGH I và 400 MPa khi xét hình thành nứt. Cần kiểm tra neo, khoảng hở và cấu tạo đai. Đây là biến thể nghiên cứu, chưa có trong bản vẽ mẫu.</p>':''}
-<p><strong>Giả thiết minh họa</strong> · B60 bê tông nặng, Eᵦ = 39 500 MPa, Eₛ = 200 000 MPa, σsp sau hao tổn = 850 MPa cho cả hai trường hợp. B60 được chọn để thử, chưa quy đổi từ mẫu trụ 80 MPa. Giả định Rₛ = 1275/1,15 MPa ngoài Bảng 13, cần xác nhận. Chỉ xét N nén và uốn một phương, 600 dải, đối chiếu 1 200 dải.</p>
+<p><strong>Giả thiết minh họa</strong> · B60 bê tông nặng, Eᵦ = 39 500 MPa, Eₛ = 200 000 MPa, σsp sau hao tổn = 850 MPa cho cả hai trường hợp. B60 được chọn để thử, chưa quy đổi từ mẫu trụ 80 MPa. Giả định Rₛ = 1275/1,15 MPa ngoài Bảng 13, cần xác nhận. N âm là kéo, N dương là nén. Uốn một phương, 600 dải. Đối chiếu nhánh nén với 1 200 dải.</p>
 <p>Các nội lực, giới hạn nứt 0,2/0,1 mm và kích thước quy đổi b = 280, h₀ = 800 mm chỉ để thử. Chưa xác nhận cho công trình. Không tính đóng góp đai. Dùng σsp trực tiếp, không trừ hao tổn lần nữa.</p>
 <main><article>${figureToSvg(view.sec)}</article><article>${figureToSvg(view.graph)}TTGH I · Ngắn hạn</article></main>
-<p>Tại N = 0, Mu ngắn hạn = ${fmt(r.mn.points[0].M)} kN·m, Mu dài hạn = ${fmt(r.longPoints[0].M)} kN·m, Mcrc = ${fmt(r.extra.cr[0].M)} kN·m.</p>
+<p>Tại N = 0, Mu ngắn hạn = ${fmt(r.mn.points.find(pt=>pt.N===0).M)} kN·m, Mu dài hạn = ${fmt(r.longPoints.find(pt=>pt.N===0).M)} kN·m, Mcrc = ${fmt(r.extra.cr.find(pt=>pt.N===0).M)} kN·m.</p>
 ${reportToHtml(view.summary.blocks)}</html>`;
 writeFileSync(new URL('../'+id+'.html',import.meta.url),html);
 writeFileSync(new URL('../'+id+'.csv',import.meta.url),'\ufeff'+title+' · Ví dụ B60 sp850;N (kN);M (kN·m);Q (kN)\n'+view.series.flatMap(s=>s.points.map(v=>[s.id,v.N,v.M,v.capacity].join(';'))).join('\n'));

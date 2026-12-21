@@ -51,8 +51,11 @@ export function report5574(r, info, lang) {
       [tr("Ứng suất sau hao tổn", "Prestress after losses"), "σ_{sp}", "MPa", sp],
     ]],
     [tr("Giới hạn tiết diện", "Section limits"), [
+      [tr("Kéo đúng tâm (52)", "Concentric tension (52)"), "T_{52}", "kN", r.extra.T52],
+      [tr("Kéo gây nứt (165)", "Cracking tension (165)"), "T_{165}", "kN", r.extra.T165],
+      [tr("Kéo đều · mô hình 9.2.4", "Uniform tension · 9.2.4"), "N_{min}", "kN", r.min],
       [tr("Nén đều tại M = 0", "Uniform compression at M = 0"), "N_{0}", "kN", r.max],
-      [tr("Uốn thuần tại N = 0", "Pure bending at N = 0"), "M_{0}", "kN·m", mn.points[0].M],
+      [tr("Uốn thuần tại N = 0", "Pure bending at N = 0"), "M_{0}", "kN·m", mn.points.find(pt=>pt.N===0).M],
     ]]
   ];
   const table = (indices) => ({
@@ -73,11 +76,12 @@ export function report5574(r, info, lang) {
   };
   const eq = {t:"eq", lines:[
     (steel?.family==="jis"?"JIS G 3137 · A_{p} = N_{1} × "+fmt(r.Ap/r.N1)+" mm²":"A_{p} = N_{1}·π·Ø_{pc}^{2}/4")+"   A_{c} = π·t·(D_{o} − t) − A_{p} − A_{s}",
+    "T_{52} = (R_{s,PC}·A_{p} + R_{s,RC}·A_{s})/1000     T_{165} = R_{bt,ser}·A_{red}/1000",
     "N_{0} = [R_{b}·A_{c} + R_{sc}·A_{s} − (1.1·σ_{sp} − 0.002·E_{s})·A_{p}]/1000 = "+fmt(r.max)+" kN",
     "N = ΣF_{i}/1000       M = |ΣF_{i}·y_{i}|/10^{6}"
   ]};
-  const model = {t:"p",s:(r.As?tr("Thép thường hai đoạn, E = 200 000 MPa, màu cam. ","Orange passive bars, bilinear, E = 200 000 MPa. "):"")+tr("Lấy M nhỏ hơn tại cùng N với γsp = 0,9 và 1,1 (9.2.1.6). ","Minimum M at equal N for γsp = 0.9 and 1.1 (9.2.1.6). ")+tr("Chia tiết diện thành 600 dải. Bỏ bê tông kéo, trừ phần bê tông tại thanh. Dùng biểu đồ hai đoạn cho bê tông và ba đoạn cho thép PC. Giải cân bằng tại N nhập với nén dương.",
-    "600 strips, excluding tensile concrete and concrete displaced by bars. Bilinear concrete and trilinear PC steel. Equilibrium is solved at design N with compression positive.")};
+  const model = {t:"p",s:(r.As?tr("Thép thường hai đoạn, E = 200 000 MPa, màu cam. ","Orange passive bars, bilinear, E = 200 000 MPa. "):"")+tr("Lấy M nhỏ hơn tại cùng N với γsp = 0,9 và 1,1 (9.2.1.6). ","Minimum M at equal N for γsp = 0.9 and 1.1 (9.2.1.6). ")+tr("Chia tiết diện thành 600 dải. Bỏ bê tông kéo, trừ phần bê tông tại thanh. Dùng biểu đồ hai đoạn cho bê tông và ba đoạn cho thép PC. Giải cân bằng tại N nhập với nén dương, kéo âm.",
+    "600 strips, excluding tensile concrete and concrete displaced by bars. Bilinear concrete and trilinear PC steel. Equilibrium is solved at design N with compression positive and tension negative.")};
   const summary=results(r,tr);
   const sec = sectionFigure(r,lang);
   const focus = summary.series.find(s=>s.demands.length) ?? summary.series[0];
@@ -88,7 +92,7 @@ export function report5574(r, info, lang) {
   const blocks = [
     {t:"title",lines:[title,subtitle]}, ...(meta.length?[{t:"info",rows:meta}]:[]),
     {t:"fig",fig:sec,caption:L.figSec,width:95}, table([0]),
-    {t:"pagebreak"}, {t:"h1",s:tr("TTGH I · Nén và uốn ngắn hạn", "Compression and bending check")},
+    {t:"pagebreak"}, {t:"h1",s:tr("TTGH I · Kéo, nén và uốn ngắn hạn", "Axial force and bending check")},
     table([1]), model, eq, table([2]), {t:"h2",s:status}, {t:"note",s:note},
     {t:"h1",s:tr("Tọa độ M–N ngắn hạn","Short-term M–N coordinates")}, curve
   ];

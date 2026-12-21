@@ -13,8 +13,8 @@ export function loadRows(p) {
     if(!Array.isArray(rows)) throw Error("Dữ liệu tổ hợp không hợp lệ.");
     groups[id] = (rows.length ? rows : [{}]).map((row,i)=>{
       const values = keys.map(k=>row?.[k] ?? 0);
-      if(!values.every(v=>Number.isFinite(v) && v>=0))
-        throw Error(`${id}${i+1} · Nhập N nén, |M| và |Q| không âm.`);
+      if(!values.every((v,j)=>Number.isFinite(v) && (keys[j].startsWith("N") || v>=0)))
+        throw Error(`${id}${i+1} · N âm khi kéo, dương khi nén. |M| và |Q| phải không âm.`);
       return Object.fromEntries(keys.map((k,j)=>[k,values[j]]));
     });
   }
@@ -44,7 +44,7 @@ export function setupLoads(root, refresh) {
       function append(values){
         const row=document.createElement("div");
         row.className="load-row load-values";
-        row.innerHTML='<span></span>'+keys.map(k=>`<input type="number" inputmode="decimal" min="0" step="any" data-key="${k}" placeholder="0">`).join("")+'<button type="button" title="Xóa tổ hợp">×</button>';
+        row.innerHTML='<span></span>'+keys.map(k=>`<input type="number" ${k.startsWith("N")?'inputmode="text"':'inputmode="decimal" min="0"'} step="any" data-key="${k}" placeholder="0">`).join("")+'<button type="button" title="Xóa tổ hợp">×</button>';
         for(const field of row.querySelectorAll("input")) field.value=values[field.dataset.key]??0;
         grid.append(row);
         row.lastChild.onclick=()=>{

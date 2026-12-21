@@ -57,7 +57,9 @@ function shear(g,model,factor){
   const use=q>=.25*T*b;
   const at=N=>{
     const values=[.9,1.1].map(k=>{
-      const phi=phiN((1000*N+k*g.pre.P)/(g.pre.Ared*R));
+      // 8.1.3.3.2: use net stress, with compression positive.
+      const sigma=(1000*N+k*g.pre.P)/g.pre.Ared;
+      const phi=sigma>=0?phiN(sigma/R):sigma>=-T-1e-10?1+sigma/(2*T):null;
       if(phi==null)return null;
       const strip=.3*phi*R*b*h/1000,concrete=.5*phi*T*b*h/1000;
       const steel=use?q*h/1000:0;
@@ -70,7 +72,9 @@ function shear(g,model,factor){
   };
   const max=Math.min(model.max,(R*g.pre.Ared-1.1*g.pre.P)/1000);
   if(max<=0)return null;
-  const points=Array.from({length:101},(_,i)=>at(max*(i/100))).filter(Boolean);
+  const min=Math.max(model.min,(-T*g.pre.Ared-.9*g.pre.P)/1000);
+  const points=[...Array.from({length:40},(_,i)=>at(min*((40-i)/40))),
+    ...Array.from({length:101},(_,i)=>at(max*(i/100)))].filter(Boolean);
   return {at,points,q,use};
 }
 
@@ -93,9 +97,12 @@ function service(g,model){
     const e1=.6*R/Eb;
     return e<=e1?Eb*e:R*Math.min(1,.6+.4*(e-e1)/(e0-e1));
   }
-  // 9.3.2.2.5. Strain at tensile edge fixed at 0.15 per mille.
-  function point(top){
-    const strain=y=>-.00015+(top+.00015)*(r+y)/D;
+  // (87) when both edges are in tension: vary the strain ratio from 1 to 0.
+  // For opposite signs, parameter t is the actual top strain.
+  function point(t){
+    const bottom=t<0?-.00015-.00005*t:-.00015;
+    const top=t<0?-t*bottom:t;
+    const strain=y=>bottom+(top-bottom)*(r+y)/D;
     const concrete=e=>e<0?-stress(-e,Rbtn,.0001):stress(e,Rbn,.002);
     let N=0,M=0;
     for(const [y,a] of strips){
@@ -106,13 +113,14 @@ function service(g,model){
       const F=a*((fy?Math.max(-fy,Math.min(fy,sigma)):sigma)-concrete(e));
       N+=F; M+=F*y;
     }
-    return {N:N/1000,M:M/1e6,top};
+    return {N:N/1000,M:t===-1?0:Math.abs(M)/1e6,top,bottom};
   }
-  const last=point(model.u);
+  const first=point(-1),last=point(model.u);
   if(last.N<=0||point(0).N>0)return null;
   function at(N){
-    if(N>last.N)return null;
-    let l=0,h=model.u;
+    if(N>last.N||N<first.N)return null;
+    if(N===first.N)return first;
+    let l=N<point(0).N?-1:0,h=l<0?0:model.u;
     for(let i=0;i<42;i++){
       const m=(l+h)/2;
       if(point(m).N<N)l=m;else h=m;
@@ -122,6 +130,8 @@ function service(g,model){
   const start=at(0).top;
   const points=Array.from({length:101},(_,i)=>point(start+(model.u-start)*i/100));
   points[0].N=0;
+  const tension=Array.from({length:40},(_,i)=>at(first.N*((40-i)/40)));
+  points.unshift(...tension);
   // Cracked transformed section. Force equilibrium fixes the zero strain
   // ordinate. Compression only in concrete. (168), (169), (172), (245).
   // Precompute the stiffness moments of all compression strips above z.
@@ -130,8 +140,13 @@ function service(g,model){
     const [y,a]=strips[i], [A,S,I]=sums[i+1];
     sums[i]=[A+a,S+a*y,I+a*y*y];
   }
+  const EA=bars.reduce((v,b)=>v+b.E*b.a,0);
+  const EI=bars.reduce((v,b)=>v+b.E*b.a*b.y*b.y,0);
   function cracked(N,M){
     const force=N*1000+P,moment=M*1e6,EbRed=Rbn/.0015;
+    // The cracked concrete has no compressive zone for a sufficiently small
+    // eccentricity in tension. Solve the two steel-only equilibrium equations.
+    if(force<0 && force/EA+r*moment/EI<=0) return {e:force/EA,k:moment/EI};
     function sum(z){
       const [A,S,I]=sums[Math.min(600,Math.floor((z+r)*600/D+.5))];
       let f=(S-z*A)*EbRed,m=(I-z*S)*EbRed;
@@ -146,35 +161,41 @@ function service(g,model){
       if(m*force<f*moment)lo=z;else hi=z;
     }
     const z=(lo+hi)/2,{f,m}=sum(z);
-    if(f<=0||Math.abs(m*force/f-moment)>moment*1e-5)return null;
-    return {z,k:force/f};
+    if(!(m>0 && moment>0))return null;
+    const k=moment/m;
+    if(Math.abs(k*f-force)>1e-5*Math.max(1,Math.abs(force)))return null;
+    return {e:-k*z,k};
   }
   function check(N,M){
     if(N==null)return null;
     const cr=at(N);
-    if(!cr)return null;
-    if(M<=cr.M)return {limit:cr.M,w:0};
+    if(!cr) {
+      if(N>=first.N)return null;
+      // Axial tension alone has already passed the cracking envelope.
+      return {limit:null,cracked:true,w:width(cracked(N,M),null,first)};
+    }
+    if(M<=cr.M)return {limit:cr.M,cracked:false,w:0};
     const s=cracked(N,M),onset=cracked(N,cr.M);
-    return {limit:cr.M,w:width(s,onset,cr)};
+    return {limit:cr.M,cracked:true,w:width(s,onset,cr)};
   }
   function width(s,onset,cr){
-    if(!s||!onset)return null;
-    const tension=bars.filter(b=>b.y<s.z);
+    if(!s||(!onset&&cr.N>=0))return null;
+    const tension=bars.filter(b=>s.e+s.k*b.y<0);
     const As=tension.reduce((a,b)=>a+b.a,0);
     if(!As)return null;
-    const xt=D*.00015/(cr.top+.00015);
+    const xt=cr.top<=0?D:-D*cr.bottom/(cr.top-cr.bottom);
     const h=Math.min(r,Math.max(xt,2*(r+Math.min(...tension.map(b=>b.y)))));
     const Abt=area(h-r)-area(-r);
     let w=0;
     for(const bar of tension){
       const {d,E,y,fy,bond}=bar;
-      const sigma=(s.z-y)*s.k*E;
-      if(!fy||sigma>fy||d>40)return null;
-      const sig0=Math.max(0,(onset.z-y)*onset.k*E);
+      const sigma=-(s.e+s.k*y)*E;
+      if(!fy||sigma>fy||d>40||(cr.N<0 && sigma-bar.initial>fy))return null;
+      const sig0=onset?Math.max(0,-(onset.e+onset.k*y)*E):0;
 
       const L=Math.max(100,10*d,Math.min(400,40*d,.5*Abt*d/As));
       const psi=Math.max(0,1-.8*sig0/sigma);
-      w=Math.max(w,bond*psi*sigma/E*L);
+      w=Math.max(w,(cr.N<0?1.2:1)*bond*psi*sigma/E*L);
     }
     return w;
   }
@@ -184,23 +205,28 @@ function service(g,model){
   function locus(target){
     if(target==null||target<0)return [];
     if(target===0)return points;
-    const out=[];
-    for(const cr of points){
-      const N=cr.N,onset=cracked(N,cr.M);
-      if(!onset)break;
-      let lo=cr.M,hi=cr.M*4;
-      const trial=m=>width(cracked(N,m),onset,cr);
-      const end=trial(hi);
-      if(end!=null&&end<target)break;
-      for(let i=0;i<22;i++){
-        const m=(lo+hi)/2,v=trial(m);
-        if(v==null||v>=target)hi=m;else lo=m;
+    function branch(samples) {
+      const out=[];
+      for(const cr of samples){
+        const N=cr.N,onset=cracked(N,cr.M);
+        if(!onset)break;
+        let lo=cr.M,hi=Math.max(cr.M*4,points[tension.length].M);
+        const trial=m=>width(cracked(N,m),onset,cr);
+        const end=trial(hi);
+        if(end!=null&&end<target)break;
+        for(let i=0;i<22;i++){
+          const m=(lo+hi)/2,v=trial(m);
+          if(v==null||v>=target)hi=m;else lo=m;
+        }
+        const v=trial(hi);
+        if(v==null||v<target)break;
+        out.push({N,M:lo});
       }
-      const v=trial(hi);
-      if(v==null||v<target)break;
-      out.push({N,M:lo});
+      return out;
     }
-    return out;
+    const pos=branch(points.slice(tension.length));
+    const neg=branch([...tension].reverse()).reverse();
+    return [...neg,...pos];
   }
   return {points,check,locus};
 }
@@ -210,17 +236,29 @@ export function checks(g,short,long){
   requireData([p.wS,p.wD,p.sw,p.Asw,p.Rsw].every(v=>v==null||valid(v))&&[.5,.8].includes(p.bond),'Kiểm tra dữ liệu nứt và cắt.');
   const loads=loadRows(p);
   const svc=service(g,short),qs=shear(g,short,1),ql=shear(g,long,.9);
+  // Independent concentric checks (52), (165). Keep them distinct from
+  // the strain-compatible interaction curves (9.2.4 and 9.3.2.2.5).
+  const T52=(short.Ap*p.Rs+short.As*short.fy)/1000;
+  const T165=g.pre.Ared*g.materials.mix.Rbtn/1000;
   const strength=[];
   for(const [id,model,q] of [["IS",short,qs],["IL",long,ql]]){
     loads[id].forEach((row,index)=>{
       const {NEd: N, MEd: M, QS: Q}=id==="IS"?row:{NEd:row.NL,MEd:row.ML,QS:row.QL};
       if(!N&&!M&&!Q)return;
       const limit=model.at(N);
-      const shearLimit=q && N<=q.points.at(-1)?.N ? q.at(N) : null;
-      strength.push({id,code:id+(index+1),N,M,Q,limit,max:model.max,shearLimit});
+      const shearLimit=q && N>=q.points[0]?.N && N<=q.points.at(-1)?.N ? q.at(N) : null;
+      strength.push({overAxial:M===0 && -N>T52,id,code:id+(index+1),N,M,Q,limit,min:model.min,max:model.max,shearLimit});
     });
   }
   const serviceCases=[];
+  function serviceCheck(N,M) {
+    const result=svc?.check(N,M);
+    // If the two criteria disagree, do not propagate a zero width into
+    // another load combination as if both checks had passed.
+    if(result && M===0 && -N>T165 && !result.cracked)
+      return {...result,w:null,review:true};
+    return result;
+  }
   const curves=new Map();
   function shortCurve(sust){
     const target=p.wS===0?0:p.wS==null||sust?.w==null?null:p.wS-.4*sust.w;
@@ -231,15 +269,15 @@ export function checks(g,short,long){
   loads.II.forEach(({NS,MS,ND,MD},index)=>{
     const total=!!(NS||MS), sustained=!!(ND||MD);
     if(!total&&!sustained)return;
-    const full=total?svc?.check(NS,MS):null;
-    const sust=sustained?svc?.check(ND,MD):{w:0};
+    const full=total?serviceCheck(NS,MS):null;
+    const sust=sustained?serviceCheck(ND,MD):{w:0};
     const wd=sust?.w==null?null:1.4*sust.w;
     const ws=full?.w==null||wd==null?null:wd+full.w-sust.w;
     serviceCases.push({code:"II"+(index+1),NS,MS,ND,MD,total,sustained,full,sust,wd,ws,
       curve:total?shortCurve(sust):null});
   });
   const first=serviceCases[0];
-  return {cr:svc?.points,qs,ql,strength,serviceCases,
+  return {cr:svc?.points,qs,ql,strength,serviceCases,T52,T165,
     widthLong:svc?.locus(p.wD==null?null:p.wD/1.4),
     widthShort:serviceCases.some(c=>c.total)?first?.curve:shortCurve({w:0}),
     full:first?.full,sust:first?.sust,wd:first?.wd,ws:first?.ws};

@@ -2,7 +2,7 @@ import {figureToSvg} from "./figures.js";
 // Xuất file Excel (ExcelJS): bảng tính có công thức như sheet "Bang tinh" của file gốc,
 // bảng tổng hợp kết quả và bảng đường cong M-N.
 import { GROUPS, COEFS, STD_ROWS, getVal, unitText } from "./rows.js";
-import { texts } from "./report.js";
+import { texts, r5Tension } from "./report.js";
 import { plain } from "./fmt.js";
 
 const numFmt = (dec) => (dec === "e" ? "0.000E+00" : dec === null || dec === undefined ? "@" : dec === 0 ? "0" : `0.${"0".repeat(dec)}`);
@@ -59,7 +59,7 @@ export async function exportXlsx(r, info, lang = "vi") {
     for (const rw of s.rows) { addr[rw.key] = `E${row}`; layout.push({ row: row++, rw }); }
   }
   const MN_FIRST = 5;
-  const muRow = MN_FIRST + 3; // điểm N = 0 trên sheet M-N
+  const muRow = MN_FIRST + r.mn.points.findIndex(pt=>pt.N===0); // điểm N = 0 trên sheet M-N
   const sub = (tpl) => tpl.replace(/\{([\w.]+)\}/g, (_, k) => {
     if (!addr[k]) throw new Error(`Excel: không tìm thấy ô cho {${k}}`);
     return addr[k];
@@ -138,8 +138,8 @@ export async function exportXlsx(r, info, lang = "vi") {
   mn.getCell("A1").font = { bold: true, size: 12, color: { argb: BLUE } };
   mn.mergeCells("A2:D3");
   mn.getCell("A2").value = vi
-    ? `εcu = ${r.p.eps_cu}; vùng nén 0.85σcu trên 0.9x; thép quy đổi 40 thanh trên vòng Dp; γm thép = ${r.p.gms}. Mu = M tại N = 0.`
-    : `εcu = ${r.p.eps_cu}; stress block 0.85σcu over 0.9x; PC-bars converted to 40 bars on Dp; steel γm = ${r.p.gms}. Mu = M at N = 0.`;
+    ? `εcu = ${r.p.eps_cu}; vùng nén 0.85σcu trên 0.9x; thép quy đổi 40 thanh trên vòng Dp; γm thép = ${r.p.gms}. N âm là kéo. Nmin = −Ap·σpu/γm (mô hình R5).`
+    : `εcu = ${r.p.eps_cu}; stress block 0.85σcu over 0.9x; PC-bars converted to 40 bars on Dp; steel γm = ${r.p.gms}. Negative N denotes tension. Nmin = −Ap·σpu/γm (R5 model).`;
   mn.getCell("A2").alignment = { wrapText: true, vertical: "top" };
   mn.getCell("A2").font = { size: 9, italic: true };
   const mh = mn.getRow(4);
@@ -153,10 +153,27 @@ export async function exportXlsx(r, info, lang = "vi") {
     for (let k = 1; k <= 4; k++) {
       const cell = xr.getCell(k);
       cell.border = border;
-      if (i === 3) { cell.font = { bold: true }; cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF6D6" } }; }
+      if (pt.N === 0) { cell.font = { bold: true }; cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF6D6" } }; }
     }
   });
 
+  const tension=r5Tension(r,lang);
+  const end=MN_FIRST+r.mn.points.length;
+  mn.mergeCells(end,1,end,4);
+  mn.getCell(end,1).value=tension[0].s;
+  mn.getCell(end,1).alignment={wrapText:true};
+  mn.getRow(end).height=65;
+  if(r.mn.demand){
+    const d=r.mn.demand;
+    mn.addRow(tension[2].head);
+    mn.addRow([d.N,d.M,d.limit,...tension[2].rows[0].cells.slice(3)]);
+    mn.getColumn(5).width=22;
+  }
+
+  if (typeof document!=="undefined") {
+    const image=wb.addImage({base64:await chartPNG(tension.at(-1).fig),extension:"png"});
+    mn.addImage(image,{tl:{col:0,row:end+3},ext:{width:540,height:330}});
+  }
   // ---------------------------------------------------------------- Tổng hợp
   sum.columns = [{ width: 6 }, { width: 44 }, { width: 10 }, { width: 8 }, { width: 13 }, { width: 18 }];
   sum.mergeCells("A1:F1"); sum.mergeCells("A2:F2");
@@ -271,7 +288,7 @@ export async function export5574(r, view, lang) {
         row.font={bold:true};
       } else {
         header(combos,block.head.map(plain));
-        for(const row of block.rows) combos.addRow(row.cells.map(v=>/^[0-9]+(\.[0-9]+)?$/.test(v)?Number(v):v));
+        for(const row of block.rows) combos.addRow(row.cells.map(v=>/^-?[0-9]+(\.[0-9]+)?$/.test(v)?Number(v):v));
       }
     }
   }

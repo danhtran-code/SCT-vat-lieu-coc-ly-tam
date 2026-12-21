@@ -5,7 +5,7 @@ export function results(r,tr){
   const {p,extra:e,pre}=r;
   const series=[],rows=[],notes=[];
   const short=tr("ngắn hạn","short term"),long=tr("dài hạn","long term");
-  const add=(id,label,points,color,demands=[])=>series.push({id,label,points,color,demands});
+  const add=(id,label,points,color,demands=[])=>series.push({id,label,points,color,demands,signLabel:tr("N < 0 kéo   /   N > 0 nén","N < 0 tension   /   N > 0 compression")});
   const ultimate=id=>e.strength.filter(c=>c.id===id);
   const service=total=>e.serviceCases.filter(c=>total?c.total:c.sustained)
     .map(c=>({code:c.code,N:total?c.NS:c.ND,M:total?c.MS:c.MD}));
@@ -19,7 +19,8 @@ export function results(r,tr){
   const pass=tr("Đạt","Pass"),fail=tr("Vượt","Exceeds"),missing=tr("Chưa đủ dữ liệu","Incomplete");
   for(const c of e.strength){
     const {code,N,M,Q,limit,max,shearLimit:v}=c;
-    const moment=N>max?tr("Vượt N","N exceeded"):!limit?missing:M>limit.M?tr("Vượt M","M exceeded"):pass;
+    if(N<0 && M===0)row(code+" · (52)","kN",-N,e.T52);
+    const moment=N<c.min?tr("Vượt kéo","Tension exceeded"):c.overAxial?tr("Vượt (52)","Exceeds (52)"):N>max?tr("Vượt N","N exceeded"):!limit?missing:M>limit.M?tr("Vượt M","M exceeded"):pass;
     const shear=!Q?"—":!v?tr("Thiếu b, h₀ hoặc ngoài miền","Missing b, h₀ or out of range")
       :Q>v.capacity?tr("Vượt Q","Q exceeded"):tr("Có điều kiện","Conditional");
     combinationRows.push([code,fmt(N),fmt(M),fmt(limit?.M),moment,fmt(Q),fmt(Q?v?.capacity:null),shear]);
@@ -36,8 +37,10 @@ export function results(r,tr){
       if(!(total?c.total:c.sustained))continue;
       const state=total?c.full:c.sust,M=total?c.MS:c.MD,N=total?c.NS:c.ND;
       const w=total?c.ws:c.wd,allow=total?p.wS:p.wD;
-      const crack=!state?tr("Ngoài miền","Out of range"):M>state.limit?tr("Nứt","Cracked"):tr("Chưa nứt","Uncracked");
-      const verdict=!state?missing:allow===0?(M>state.limit?fail:pass):allow==null?tr("Thiếu [a]","No [a]"):w==null?missing:w>allow?fail:pass;
+      const axialCrack=M===0 && -N>e.T165;
+      if(N<0 && M===0)row(c.code+(total?" S":" L")+" · (165)","kN",-N,e.T165,2,axialCrack?tr("Vượt (165)","Exceeds (165)"):tr("Chưa vượt","Within"));
+      const crack=!state?tr("Ngoài miền","Out of range"):state.review?tr("Vượt (165)","Exceeds (165)"):state.cracked?tr("Nứt","Cracked"):tr("Chưa nứt","Uncracked");
+      const verdict=axialCrack&&!state?.cracked?(allow===0?fail:tr("Xem (165)","See (165)")):!state?missing:allow===0?(state.cracked?fail:pass):allow==null?tr("Thiếu [a]","No [a]"):w==null?missing:w>allow?fail:pass;
       serviceRows.push([c.code+(total?" S":" L"),fmt(N),fmt(M),fmt(state?.limit),crack,fmt(w,4),fmt(allow,4),verdict]);
     }
     if(c.total){
@@ -55,12 +58,16 @@ export function results(r,tr){
     if(!values.length)return;
     tables.push({t:"h1",s:title},{t:"table",head,cols:[14,17,17,18,21,16,17,25],align:["c","r","r","r","c","r","r","c"],small:true,rows:values.map(cells=>({cells}))});
   }
-  section(tr("TTGH I · Nén, uốn và cắt","ULS · Compression, bending and shear"),
+  section(tr("TTGH I · Kéo, nén, uốn và cắt","ULS · Axial force, bending and shear"),
     [tr("Mã","ID"),"N (kN)","M (kN·m)","Mu (kN·m)","N–M","Q (kN)","Qu (kN)","N–Q"],combinationRows);
   section(tr("TTGH II · Nứt ngắn hạn (S) và dài hạn (L)","SLS · Short (S) and long-term (L) cracking"),
     [tr("Mã","ID"),"N (kN)","M (kN·m)","Mcrc (kN·m)",tr("Nứt","Crack"),"a (mm)","[a] (mm)",tr("Kết quả","Result")],serviceRows);
   notes.push(tr("Kết quả so sánh từng điều kiện theo dữ liệu đã nhập. Xác minh các giả thiết trước khi dùng cho thiết kế. ","Each comparison is conditional on the inputs. Verify assumptions before design use. ")+
     "Eb = "+pre.Eb+" MPa, Ared = "+fmt(pre.Ared)+" mm², Rb,L = "+fmt(.9*p.Rb)+" MPa.");
+  notes.push(tr("N âm là kéo. TTGH I dùng mô hình biến dạng 9.2.4. TTGH II dùng (87) và 9.3.2.2.5. Lấy φ3 = 1,2 khi kéo. Nếu kéo dọc đã gây nứt, lấy ψs = 1. Cắt theo 8.1.3.3.2 chỉ xét đến ứng suất kéo trung bình Rbt. Kiểm tra riêng neo, đầu và mối nối cọc.",
+    "Negative N denotes tension. ULS uses 9.2.4. SLS uses (87) and 9.3.2.2.5. Use φ3 = 1.2 in tension and ψs = 1 if axial tension alone causes cracking. Shear per 8.1.3.3.2 stops at mean tensile stress Rbt. Verify anchorage, pile heads and joints separately."));
+  notes.push(tr("Kéo đúng tâm kiểm tra thêm theo (52) và (165). Các mốc này độc lập với hai đường phi tuyến. Khi vượt (165) nhưng đường phi tuyến chưa cho nứt, cần kiểm tra riêng bề rộng nứt.",
+    "For concentric tension also check (52) and (165), independently of the nonlinear curves. Review width separately if (165) is exceeded before nonlinear cracking."));
   const loss=pre.loss;
   if(loss){
     row("σsp,0","MPa",p.jack);
@@ -121,6 +128,11 @@ export function results(r,tr){
     const group=series.filter(s=>s.id.startsWith("Q")===q&&!s.id.startsWith("W"));
     if(!group.length)continue;
     plot(group);
+    const tension=group.map(s=>({...s,points:s.points.filter(p=>p.N<=0),demands:s.demands.filter(p=>p.N<0)})).filter(s=>s.points.length>1);
+    if(tension.length){
+      plot(tension);
+      charts.at(-1).caption=tr("Miền kéo · ","Tension · ")+(q?"N–Q":"N–M")+" · "+tension.map(s=>s.id).join(" / ");
+    }
     for(const s of group)plot([s]);
   }
   for(const s of series.filter(s=>s.id.startsWith("W")))plot([s]);

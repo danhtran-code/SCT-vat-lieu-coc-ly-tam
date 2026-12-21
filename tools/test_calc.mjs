@@ -36,7 +36,7 @@ for (const [k, v] of Object.entries(expect)) {
   if (!ok) { fail++; console.log(`SAI  ${k}: ${r[k]} ≠ ${v}`); }
 }
 mnExcel.forEach(([N, M], i) => {
-  const pt = r.mn.points[i];
+  const pt = r.mn.points.slice(-16)[i];
   const okN = close(pt.N, N, 1e-9);
   const okM = close(pt.M, M, 1e-5); // Goal Seek của Excel dừng ở |ΣF − N| ≈ 1e-6
   if (!okN || !okM) { fail++; console.log(`SAI  M-N #${i}: N=${pt.N} M=${pt.M} ≠ (${N}, ${M})`); }

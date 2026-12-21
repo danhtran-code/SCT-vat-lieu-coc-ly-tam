@@ -4,7 +4,7 @@ import {example1100} from "./example5574.js";
 import { calculate, DEFAULTS as R5_DEFAULTS, ecAIJ } from "./calc.js";
 import { DIAMETERS, DP, SECTION, lookup } from "./data.js";
 import { fmt, richToHtml } from "./fmt.js";
-import { buildReport } from "./report.js";
+import { buildReport, r5Tension } from "./report.js";
 import { reportToHtml } from "./render-html.js";
 import { sectionFigure, mnFigure, figureToSvg } from "./figures.js";
 
@@ -212,11 +212,12 @@ function render() {
   last = null;
   $("#vn-scope").hidden = !vn;
   $("#jump-loads").hidden = !vn;
-  $("#load-output").hidden = !vn || r.errors.length>0;
+  $("#load-output").hidden = r.errors.length>0;
   $("#kpis").hidden = false;
   $(".figs").hidden = false;
   $("#r5-rc").hidden = vn || !inp.ns;
-  $("#btn-csv").hidden = !vn || r.errors.length > 0;
+  $("#btn-csv").hidden = r.errors.length > 0;
+  $("#btn-csv").textContent=vn?"Tải các đường M–N và N–Q (.csv)":"Tải đường M–N R5 (.csv)";
 
   const err = $("#errors");
   if (r.errors.length) {
@@ -244,10 +245,13 @@ function render() {
       ? '<p class="design-mode">Chế độ biểu đồ · Chưa có tổ hợp khác 0. Không kiểm tra tải.'+missing+'</p>'
       : reportToHtml(view.summary.tables);
     $("#kpis").innerHTML = [
+      card("T_{52}", "Kéo đúng tâm (52)", r.extra.T52, "kN"),
+      card("T_{165}", "Kéo gây nứt (165)", r.extra.T165, "kN"),
+      card("N_{min}", "Kéo đều · mô hình 9.2.4", r.min, "kN"),
       card("N_{0}", "TTGH I · Nén ngắn hạn", r.max, "kN"),
-      card("M_{0}", "TTGH I · Uốn ngắn hạn", r.mn.points[0].M, "kN·m"),
-      card("M_{u,L}", "Uốn thuần dài hạn", r.longPoints[0].M, "kN·m"),
-      card("M_{crc}", "Hình thành nứt tại N = 0", r.extra.cr?.[0].M, "kN·m"),
+      card("M_{0}", "TTGH I · Uốn ngắn hạn", r.mn.points.find(pt=>pt.N===0).M, "kN·m"),
+      card("M_{u,L}", "Uốn thuần dài hạn", r.longPoints.find(pt=>pt.N===0).M, "kN·m"),
+      card("M_{crc}", "Hình thành nứt tại N = 0", r.extra.cr?.find(pt=>pt.N===0)?.M, "kN·m"),
     ].join("");
     if(r.designOnly) {
       $("#detail").innerHTML=reportToHtml(view.detail);
@@ -258,11 +262,14 @@ function render() {
     $("#detail").innerHTML = '<h3 class="sec">Bảng tính chi tiết · TCVN 5574:2018</h3>' + reportToHtml(view.detail.filter(b=>!view.summary.tables.includes(b)));
     return;
   }
+  const tension=r5Tension(r,lang);
+  $("#load-output").innerHTML=reportToHtml(tension.slice(0,-1));
   $("#kpis").innerHTML = [
     card("R_{as}", "Nén dọc trục ngắn hạn", r.Ras, "kN"),
     card("R_{al}", "Nén dọc trục dài hạn", r.Ral, "kN"),
     card("P_{max}", "Tải thi công lớn nhất", r.Pmax, "kN"),
-    card("T_{s}", "Kéo dọc trục", r.Ts, "kN"),
+    card("T_{s}", "Mốc mất nén trước R5", r.Ts, "kN"),
+    card("N_{min}", "Kéo đều · mô hình thép R5", r.mn.Nmin, "kN"),
     card("Q_{s}", "Chịu cắt", r.Qs, "kN", ch.Qs ? `<div class="k-chk">Q<sub>tc</sub> = ${fmt(r.std.Q, 1)} · ${badge(ch.Qs)}</div>` : ""),
     card("M_{cr}", "Moment kháng uốn nứt", r.Mcr, "kNm", ch.Mcr ? `<div class="k-chk">M<sub>cr,tc</sub> = ${fmt(r.std.Mcr, 1)} · ${badge(ch.Mcr)}</div>` : ""),
     card("M_{u}", "Moment kháng uốn cực hạn", r.Mu, "kNm", `<div class="k-chk">M<sub>u</sub>/M<sub>cr</sub> = ${fmt(ch.Mu.ratio, 2)} ≥ ${r.std.ratio} · ${badge(ch.Mu)}</div>`),
@@ -277,7 +284,7 @@ function render() {
   const warn = transport.some((c) => !c.ok)
     ? `<p class="warn">Lưu ý cẩu lắp/vận chuyển: ${["M1", "M2", "M3"].filter((k) => !ch[k].ok).map((k) => `${k} (K = ${fmt(ch[k].ratio, 2)} &lt; ${r.SF})`).join(", ")} — xem mục 5 của báo cáo.</p>`
     : "";
-  $("#detail").innerHTML = `<h3 class="sec">Bảng tính chi tiết</h3>${warn}${reportToHtml([detail])}`;
+  $("#detail").innerHTML = reportToHtml(tension.slice(-1)) + `<h3 class="sec">Bảng tính chi tiết</h3>${warn}${reportToHtml([detail])}`;
 }
 
 function setExportEnabled(on) {
@@ -367,8 +374,9 @@ $("#btn-link").addEventListener("click", async () => {
 });
 
 $("#btn-csv").addEventListener("click", () => {
-  if (!last?.view) return;
-  const lines=last.view.series.flatMap(s=>s.points.map(p=>
+  if (!last) return;
+  const series=last.view?.series ?? [{id:"R5",points:last.r.mn.points}];
+  const lines=series.flatMap(s=>s.points.map(p=>
     [s.id,p.N,p.M,p.capacity,p.top,p.bottom].join(",")));
   const csv = ["case,N_kN,M_kNm,Q_kN,eps_top,eps_bottom", ...lines].join("\n");
   download(new Blob([csv], {type:"text/csv"}), last.name + ".csv");

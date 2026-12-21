@@ -68,21 +68,6 @@ function niceStep(range, n) {
   return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p;
 }
 
-function catmull(pts, seg = 8) {
-  if (pts.length < 3) return pts;
-  const out = [];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
-    for (let j = 0; j < seg; j++) {
-      const t = j / seg, t2 = t * t, t3 = t2 * t;
-      const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
-      out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
-    }
-  }
-  out.push(pts[pts.length - 1]);
-  return out;
-}
-
 export function mnFigure(r, lang = "vi") {
   const W = 170, H = 100;
   const L = 20, R = 164, T = 10, B = 84;
@@ -115,8 +100,13 @@ export function mnFigure(r, lang = "vi") {
 
   // đường cong M-N
   const xy = pts.map((p) => [X(p.N), Y(p.M)]);
-  const curve = demand ? xy : catmull(xy);
+  const curve = xy;
   items.push({ t: "poly", pts: curve, w: 0.6, stroke: "#1f5f9e" });
+  if (r.mn.originalMin != null) {
+    const x=X(r.mn.originalMin);
+    items.push({t:"line",x1:x,x2:x,y1:T+5,y2:B,w:.3,stroke:"#ad6213",dash:[1,1]});
+    items.push({t:"text",x,y:T+4,s:"−Ts",anchor:"middle",size:7,color:"#ad6213"});
+  }
   if (demand) {
     const x = X(demand.N), y = Y(demand.M);
     const stroke = "#b43922";
@@ -255,10 +245,11 @@ export function interaction(series){
   const shear=series[0].id.startsWith("Q");
   const xval=p=>shear?p.capacity:p.M;
   const maxX=niceStep(Math.max(1,...all.map(xval))*1.04,5);
-  const maxY=niceStep(Math.max(1,...all.map(p=>p.N))*1.04,5);
+  const low=Math.min(0,...all.map(p=>p.N)), high=Math.max(0,...all.map(p=>p.N));
+  const maxY=niceStep(Math.max(1,high-low)*1.04,6);
   const nx=Math.ceil(Math.max(1,...all.map(xval))/maxX);
-  const ny=Math.ceil(Math.max(1,...all.map(p=>p.N))/maxY);
-  const X=p=>22+136*xval(p)/(nx*maxX),Y=p=>85-71*p.N/(ny*maxY);
+  const bottom=Math.floor(low/maxY), ny=Math.ceil(high/maxY)-bottom;
+  const X=p=>22+136*xval(p)/(nx*maxX),Y=p=>85-71*(p.N/maxY-bottom)/ny;
   const label=(x,y,s,anchor="middle",color="#263f55")=>items.push({t:"text",x,y,s,anchor,color,size:7});
   for(let i=0;i<=nx;i++){
     const x=22+136*i/nx;
@@ -267,10 +258,12 @@ export function interaction(series){
   }
   for(let i=0;i<=ny;i++){
     const y=85-71*i/ny;
-    items.push({t:"line",x1:22,x2:158,y1:y,y2:y,stroke:"#d3dde4",w:.18});
-    label(20,y+1,fmt(i*maxY,Number(maxY<1)),"end");
+    const tick=i+bottom;
+    items.push({t:"line",x1:22,x2:158,y1:y,y2:y,stroke:tick?"#d3dde4":"#344960",w:tick ? .18 : .4});
+    label(20,y+1,fmt(tick*maxY,Number(maxY<1)),"end");
   }
   label(12,10,"N (kN)");
+  if(low<0)label(22,98,series[0].signLabel || "N < 0 kéo   /   N > 0 nén","start","#724321");
   label(158,98,shear?"Q (kN)":"M (kN·m)","end");
   const tags=[];
   series.forEach(({id,color,points,demands=[]},i)=>{

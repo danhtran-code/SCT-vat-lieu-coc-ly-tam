@@ -110,7 +110,7 @@
       </fieldset>
       <div class="load-intro" id="load-intro">
         <strong>Tổ hợp tải trọng</strong>
-        <p class="hint">N nén và |Q| tính bằng kN, |M| bằng kN·m. Nhập nội lực đã tổ hợp, kể cả lệch tâm và hiệu ứng bậc hai. Ô trống tính bằng 0. Dòng toàn 0 được bỏ qua.</p>
+        <p class="hint"><b>N âm là kéo, N dương là nén.</b> N và |Q| tính bằng kN, |M| bằng kN·m. Nhập nội lực đã tổ hợp, kể cả lệch tâm và hiệu ứng bậc hai. Ô trống tính bằng 0. Dòng toàn 0 được bỏ qua.</p>
         <button id="clear-loads" class="load-add" type="button">Đặt tất cả tải về 0</button>
       </div>
       <div id="load-groups"></div>
@@ -130,6 +130,14 @@
         </div><p class="hint">Chỉ nhập b, h₀ đã có căn cứ cho vành khăn. Áp dụng (93) cách gối ≥ 2,5h₀. Chỉ nhập Asw khi đã xác nhận cấu tạo theo 10.3 và nhánh hữu hiệu. Thiếu dữ liệu đai sẽ bỏ Qsw.</p></fieldset>
     </div>
     <div id="r5-inputs">
+    <fieldset>
+      <legend>Điểm kiểm tra N–M · R5</legend>
+      <div class="grid2">
+        <label>N (kN)<input name="r5N" type="number" step="any"></label>
+        <label>|M| (kN·m)<input name="r5M" type="number" step="any" min="0"></label>
+      </div>
+      <p class="hint">N âm là kéo, N dương là nén. Ví dụ nhập −200 kN cho lực kéo 200 kN. Mốc −Ts biểu thị mất nén trước. Nhánh sau −Ts chỉ để tham khảo giới hạn thép.</p>
+    </fieldset>
     <fieldset>
       <legend>Bê tông</legend>
       <label>Mẫu trụ 150 × 300 mm · TCVN 7888, mục 6.2
