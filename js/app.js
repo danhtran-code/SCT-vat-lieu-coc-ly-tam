@@ -4,7 +4,7 @@ import {example1100} from "./example5574.js";
 import { calculate, DEFAULTS as R5_DEFAULTS, ecAIJ, epsCuAuto, migrateR5, STATE_REV } from "./calc.js";
 import { DIAMETERS, DP, SECTION, lookup } from "./data.js";
 import { fmt, richToHtml } from "./fmt.js";
-import { buildReport, r5Tension } from "./report.js";
+import { buildReport, r5Tension, detailTable } from "./report.js";
 import { reportToHtml } from "./render-html.js";
 import { sectionFigure, mnFigure, figureToSvg } from "./figures.js";
 
@@ -13,11 +13,12 @@ import { shearSection } from "./checks5574.js";
 import { report5574 } from "./view5574.js";
 
 import { concrete, pcSteel, jis, cylinder, migrateMaterials } from "./materials.js";
+import { jppFor, jppId, jppLabel, jppEntry, jppInputs } from "./jpp.js";
 
 const DEFAULTS = { ...R5_DEFAULTS, ...VN_DEFAULTS, mixType:"PHC", jisType:"D" };
-const TEXT_KEYS = new Set(["cls","pcGrade","mixType","customPile","jisType"]);
+const TEXT_KEYS = new Set(["cls","pcGrade","mixType","customPile","jisType","jpp"]);
 const STORE = "sct-coc-ly-tam.v1";
-const OPTIONAL = new Set(["t", "Dp", "N1", "dpc", "Ec", "eps_cu"]);
+const OPTIONAL = new Set(["t", "Dp", "N1", "dpc", "Ec", "eps_cu", "sce_in"]);
 const INFO_DEFAULTS = { company: "Công ty CP Đầu tư Phan Vũ", project: "", pile: "", author: "", checker: "", date: "" };
 
 const $ = (s) => document.querySelector(s);
@@ -54,6 +55,26 @@ for (const [key, row] of Object.entries(pcSteel)) {
   fields.pcGrade.add(new Option(label,key));
 }
 fields.pcGrade.add(new Option("Nhập theo hồ sơ","custom"));
+
+// Danh mục JPP theo đường kính đang chọn. Đổi đường kính thì bỏ chọn cọc JPP không cùng D.
+function fillJpp(keep = fields.jpp.value) {
+  const D = Number(doSel.value), list = jppFor(D);
+  const group = (s, title) => {
+    const items = list.filter((e) => e.s === s);
+    return items.length ? `<optgroup label="${title} · D${D}">${items.map((e) => `<option value="${jppId(e)}">${jppLabel(e)}</option>`).join("")}</optgroup>` : "";
+  };
+  fields.jpp.innerHTML = '<option value="">TCVN 7888 · bảng tra theo loại cọc</option>' +
+    group("PHC", "JPP · JP-PHC/ST (JIS A 5373)") + group("CPRC", "JPP · JP-CPRC (PRC)");
+  fields.jpp.value = jppEntry(keep)?.D === D ? keep : "";
+  fields.cls.disabled = !!fields.jpp.value;
+}
+doSel.addEventListener("change", () => fillJpp());
+fields.jpp.addEventListener("change", () => {
+  const e = jppEntry(fields.jpp.value);
+  if (e) for (const [k, v] of Object.entries(jppInputs(e))) if (fields[k]) fields[k].value = v ?? "";
+  fields.cls.disabled = !!e;
+  syncR5();
+});
 
 function syncR5() {
   const mix = fields.mixType.value, grade = fields.jisType.value;
@@ -114,6 +135,7 @@ function setForm(state) {
       el.value = v === null || v === undefined ? "" : v;
     }
   }
+  fillJpp(state.inp?.jpp ?? "");
 }
 
 $("#sample-prc").addEventListener("click",()=>{
@@ -121,6 +143,7 @@ $("#sample-prc").addEventListener("click",()=>{
   for(const [key,value] of Object.entries(sample)) {
     if(form.elements[key])form.elements[key].value=value??"";
   }
+  fillJpp("");
   loadEditor.write({});
   render();
 });
@@ -220,6 +243,8 @@ function render() {
     const q = shearSection(r.Do, r.t);
     fields.bw.placeholder = `${fmt(q.b, 0)} (JP: 0,8·be)`;
     fields.hwork.placeholder = `${fmt(q.h, 0)} (JP: 7/8·d)`;
+    const fc = Number.isFinite(inp.fcu) && inp.fcu > 0 ? inp.fcu : 80;
+    fields.fcQ.placeholder = `${fmt(Math.min(fc, 85), 0)} (σcu ≤ 85)`;
   }
   fields.sp.readOnly=inp.jack!=null;
   fields.rcLoss.readOnly=inp.jack!=null;
@@ -239,7 +264,6 @@ function render() {
   $("#load-output").hidden = r.errors.length>0;
   $("#kpis").hidden = false;
   $(".figs").hidden = false;
-  $("#r5-rc").hidden = vn || !inp.ns;
   $("#btn-csv").hidden = r.errors.length > 0;
   $("#btn-csv").textContent=vn?"Tải các đường M–N và N–Q (.csv)":"Tải đường M–N R5 (.csv)";
 
@@ -286,6 +310,7 @@ function render() {
     $("#detail").innerHTML = '<h3 class="sec">Bảng tính chi tiết · TCVN 5574:2018</h3>' + reportToHtml(view.detail.filter(b=>!view.summary.tables.includes(b)));
     return;
   }
+  const jpp = r.std.src === "jpp";
   const tension=r5Tension(r,lang);
   $("#load-output").innerHTML=reportToHtml(tension.slice(0,-1));
   $("#kpis").innerHTML = [
@@ -295,19 +320,19 @@ function render() {
     card("T_{s}", "Mốc mất nén trước R5", r.Ts, "kN"),
     card("N_{0,R5}", "Nén đều · mô hình R5", r.mn.Nmax, "kN"),
     card("N_{min}", "Kéo đều · mô hình thép R5", r.mn.Nmin, "kN"),
-    card("Q_{s}", "Chịu cắt", r.Qs, "kN", ch.Qs ? `<div class="k-chk">Q<sub>tc</sub> = ${fmt(r.std.Q, 1)} · ${badge(ch.Qs)}</div>` : ""),
-    card("M_{cr}", "Moment kháng uốn nứt", r.Mcr, "kNm", ch.Mcr ? `<div class="k-chk">M<sub>cr,tc</sub> = ${fmt(r.std.Mcr, 1)} · ${badge(ch.Mcr)}</div>` : ""),
-    card("M_{u}", "Moment kháng uốn cực hạn", r.Mu, "kNm", `<div class="k-chk">M<sub>u</sub>/M<sub>cr${ch.Mu.ref === "table" ? ",tc" : ""}</sub> = ${fmt(ch.Mu.ratio, 2)} ≥ ${r.std.ratio} · ${badge(ch.Mu)}</div>`),
-    card("σ_{ce}", "Ứng suất hữu hiệu bê tông", r.sce, "MPa", `<div class="k-chk">quy định ${r.std.sce} MPa · ${badge(ch.sce)}</div>`),
+    card("Q_{s}", "Chịu cắt", r.Qs, "kN", ch.Qs ? `<div class="k-chk">Q<sub>${jpp ? "u,JPP" : "tc"}</sub> = ${fmt(r.std.Q, 1)} · ${badge(ch.Qs)}</div>` : ""),
+    card("M_{cr}", "Moment kháng uốn nứt", r.Mcr, "kNm", ch.Mcr ? `<div class="k-chk">M<sub>${jpp ? "c,JPP" : "cr,tc"}</sub> = ${fmt(r.std.Mcr, 1)} · ${badge(ch.Mcr)}</div>` : ""),
+    card("M_{u}", "Moment kháng uốn cực hạn", r.Mu, "kNm", (jpp ? `<div class="k-chk">M<sub>u,JPP</sub> = ${fmt(r.std.Mu, 1)} · tỷ số ${fmt(ch.Mu.ratio, 2)} · ${badge(ch.Mu)}</div>` : `<div class="k-chk">M<sub>u</sub>/M<sub>cr${ch.Mu.ref === "table" ? ",tc" : ""}</sub> = ${fmt(ch.Mu.ratio, 2)} ≥ ${r.std.ratio} · ${badge(ch.Mu)}</div>`)),
+    card("σ_{ce}", "Ứng suất hữu hiệu bê tông", r.sce, "MPa", `<div class="k-chk">${jpp ? "catalog JPP" : "quy định"} ${fmt(r.std.sce, 1)} MPa${r.sceUser ? " · nhập theo hồ sơ" : ""} · ${badge(ch.sce)}</div>`),
   ].join("");
 
   $("#fig-sec").innerHTML = figureToSvg(sectionFigure(r));
   $("#fig-mn").innerHTML = figureToSvg(mnFigure(r,lang));
 
-  const detail = blocks[blocks.length - 1];
+  const detail = detailTable(r, lang);
   const transport = ["M1", "M2", "M3"].map((k) => ch[k]);
   const warn = transport.some((c) => !c.ok)
-    ? `<p class="warn">Lưu ý cẩu lắp/vận chuyển: ${["M1", "M2", "M3"].filter((k) => !ch[k].ok).map((k) => `${k} (K = ${fmt(ch[k].ratio, 2)} &lt; ${r.SF})`).join(", ")} — xem mục 5 của báo cáo.</p>`
+    ? `<p class="warn">Lưu ý cẩu lắp/vận chuyển: ${["M1", "M2", "M3"].filter((k) => !ch[k].ok).map((k) => `${k} (K = ${fmt(ch[k].ratio, 2)} &lt; ${r.SF})`).join(", ")} — xem mục 3.5 của báo cáo.</p>`
     : "";
   $("#detail").innerHTML = reportToHtml(tension.slice(-1)) + `<h3 class="sec">Bảng tính chi tiết</h3>${warn}${reportToHtml([detail])}`;
 }
@@ -326,6 +351,7 @@ function toast(msg, ms = 2500) {
 
 function fileBase(r, lang = "vi") {
   const tStr = r.src.t === "user" ? `-t${r.t}` : "";
+  if (r.std?.src === "jpp") return `SCT-coc-ly-tam-JP-${r.p.jpp}${lang === "en" ? "-EN" : ""}`;
   return `SCT-coc-ly-tam-${r.cls}-D${r.Do}${tStr}${lang === "en" ? "-EN" : ""}`;
 }
 
@@ -350,6 +376,8 @@ function activate(next) {
     if (selected) $("#workspace").setAttribute("aria-labelledby", button.id);
   }
   $("#vn-inputs").hidden = !vn;
+  $("#prc-vn").hidden = !vn;
+  $("#prc-r5").hidden = vn;
   $("#r5-inputs").hidden = vn;
   form.scrollTop = 0;
   render();

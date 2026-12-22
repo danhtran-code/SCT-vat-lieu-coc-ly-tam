@@ -123,5 +123,60 @@ for (const cls of CLASSES) for (const Do of DIAMETERS) {
   if (bad.length || !(q.Mu > 0)) { fail++; console.log(`SAI  ${cls} D${Do}: M-N không giải được`); }
 }
 
+// PRC (JP S-601-05): đối chiếu ví dụ PRC trong file MNQ-PRC-Pile-JPP (sheet Out):
+// D400 t75, Fc80, Ec 40000, εcu 0.0035, 10φ7.1 + 5D6 trên vòng 320, σce = 4.52 MPa.
+// File Nhật lấy σru = 570 MPa cho CB400-V, nên ở đây đặt fry = 570 để so cùng giả thiết.
+{
+  const { mnCurve } = await import("../js/calc.js");
+  const base = calculate({ Do: 400, cls: "A", t: 75, Dp: 320, N1: 10, dpc: 7.1, fcu: 80, Ec: 40000, eps_cu: 0.0035, ns: 5, ds: 6, Ds: 320, grade: 400 });
+  if (base.errors.length || !base.prc) { fail++; console.log("SAI  PRC JP: lỗi", base.errors); }
+  const s = { ...base, fry: 570, sce: 4.52 }; s.spe = s.sce * s.Acr / s.Ap;
+  const mn = mnCurve(s, base.p);
+  const jp = [[-224.3, 73.5], [85.3, 121.2], [757, 209.4], [1562, 289], [2607.8, 326], [3645.1, 281.3], [4771.3, 165.2], [5586.5, 66.4]];
+  let worst = Math.max(Math.abs(mn.Nmin / -642.8 - 1), Math.abs(mn.Nmax / 6085 - 1));
+  for (const [N, M] of jp) worst = Math.max(worst, Math.abs(sectionForces(solveX(N, s, base.p), s, base.p).M / M - 1));
+  if (!(worst < 0.005)) { fail++; console.log("SAI  PRC so với file JP: lệch", worst); }
+  else console.log(`PRC khớp file JP: lệch lớn nhất ${(worst * 100).toFixed(2)} %`);
+  // Thép thường làm tăng Mu, Nmin âm hơn đúng bằng Ar·σry; ns = 0 giữ nguyên PHC
+  const phc = calculate({ Do: 600, cls: "A" }), prc = calculate({ Do: 600, cls: "A", ns: 8, ds: 16, grade: 400 });
+  const zero = calculate({ Do: 600, cls: "A", ns: 0, ds: 16, grade: 400 });
+  if (zero.Mu !== phc.Mu || zero.sce !== phc.sce || zero.prc) { fail++; console.log("SAI  ns = 0 phải trùng PHC"); }
+  if (!(prc.Mu > phc.Mu && prc.sce < phc.sce && Math.abs(prc.mn.Nmin - (phc.mn.Nmin - prc.Ar * 400 / 1000)) < 1e-6)) { fail++; console.log("SAI  PRC D600"); }
+  if (Math.abs(prc.sce - prc.spe * prc.Ap / (prc.Ac + prc.nr * prc.Ar)) > 1e-9) { fail++; console.log("SAI  σce PRC"); }
+  if (!calculate({ Do: 600, cls: "A", ns: 8, ds: 16, Ds: 590 }).errors.length) { fail++; console.log("SAI  vòng thép thường ngoài thành"); }
+  const { buildReport } = await import("../js/report.js");
+  const { reportToHtml } = await import("../js/render-html.js");
+  for (const lang of ["vi", "en"]) {
+    const html = reportToHtml(buildReport(prc, {}, lang));
+    if (/NaN|undefined|Infinity/.test(html) || !html.includes("JP S-601-05") || !html.includes("A_{c,r}") && !html.includes("c,r")) { fail++; console.log("SAI  báo cáo PRC", lang); }
+    if (reportToHtml(buildReport(phc, {}, lang)).includes("S-601-05 (Japan Pile) mục 2")) { fail++; console.log("SAI  báo cáo PHC có ghi chú PRC"); }
+  }
+}
+
+// Danh mục JPP: mọi cọc trong catalog tính được và khớp giá trị công bố
+{
+  const { JPP } = await import("../js/jpp-data.js");
+  const { jppId, jppInputs } = await import("../js/jpp.js");
+  const { buildReport } = await import("../js/report.js");
+  const { reportToHtml } = await import("../js/render-html.js");
+  const span = { Mcr: [9, 0], Mu: [9, 0], Qs: [9, 0] };
+  for (const e of JPP) {
+    const q = calculate({ cls: "A", ...jppInputs(e), jpp: jppId(e) });
+    if (q.errors.length || q.std.src !== "jpp" || q.sce !== (e.sceCalc ?? e.sce)) { fail++; console.log("SAI  JPP", jppId(e), q.errors); continue; }
+    for (const k of Object.keys(span)) if (q.checks[k]) span[k] = [Math.min(span[k][0], q.checks[k].ratio), Math.max(span[k][1], q.checks[k].ratio)];
+  }
+  const within = { Mcr: [0.97, 1.05], Mu: [0.95, 1.03], Qs: [0.98, 1.02] };
+  for (const [k, [lo, hi]] of Object.entries(within))
+    if (!(span[k][0] >= lo && span[k][1] <= hi)) { fail++; console.log("SAI  JPP", k, span[k]); }
+  console.log(`JPP ${JPP.length} cọc: Mcr/Mc ${span.Mcr.map((v) => v.toFixed(3)).join("–")}, Mu/Mu ${span.Mu.map((v) => v.toFixed(3)).join("–")}, Qs/Qu ${span.Qs.map((v) => v.toFixed(3)).join("–")}`);
+  for (const e of [JPP[0], JPP.find((x) => x.s === "CPRC" && x.D === 800)]) for (const lang of ["vi", "en"]) {
+    const html = reportToHtml(buildReport(calculate({ cls: "A", ...jppInputs(e), jpp: jppId(e) }), {}, lang));
+    if (/NaN|undefined|Infinity/.test(html) || !html.includes("JPP")) { fail++; console.log("SAI  báo cáo JPP", jppId(e), lang); }
+  }
+  // σce theo hồ sơ: σpe suy ngược, Ts theo σce nhập
+  const u = calculate({ Do: 400, cls: "A", sce_in: 5 });
+  if (!(u.sceUser && u.sce === 5 && Math.abs(u.spe * u.Ap / u.Acr - 5) < 1e-12 && Math.abs(u.Ts - 5 * u.Acr / 1000) < 1e-9)) { fail++; console.log("SAI  σce theo hồ sơ"); }
+}
+
 console.log(fail ? `${fail} lỗi` : "Khớp Excel và bảng JIS ✔");
 process.exit(fail ? 1 : 0);

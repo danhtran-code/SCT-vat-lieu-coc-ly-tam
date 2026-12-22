@@ -10,13 +10,36 @@ Ví dụ cọc chịu kéo 200 kN và mô men 30 kN·m, nhập N = −200 và |M
 - Tab 5574 nhận N âm cho cả TTGH I, TTGH II, tải ngắn hạn và dài hạn. Biểu đồ có phần phóng to miền kéo. Kiểm tra riêng các mốc kéo đúng tâm (52), (165) và xem [phạm vi áp dụng](SO-SANH.md#miền-chịu-kéo).
 - Kiểm tra riêng neo thép, nối cọc, đầu cọc và sức kháng nhổ của nền. Đường bao vật liệu chưa kiểm tra các điều kiện này.
 
-## PRC trong tab 5574
+## Cọc PRC
 
-Đặt số thanh thường bằng 0 cho PHC. Với PRC, nhập một vòng thép thường có đủ neo ở tiết diện xét. Để trống đường kính vòng nếu cùng vòng PC. Chọn thanh ở đỉnh theo hướng uốn thực tế. Hình vẽ dùng màu cam cho thép thường. Không tự cộng thép gia cường đầu cọc cho cả thân. Tab R5 bỏ qua vòng thép thường.
+Đặt số thanh thường bằng 0 cho PHC. Với PRC, nhập một vòng thép thường có đủ neo ở tiết diện xét. Để trống đường kính vòng nếu cùng vòng PC. Chọn thanh ở đỉnh theo hướng uốn thực tế. Hình vẽ dùng màu cam cho thép thường. Không tự cộng thép gia cường đầu cọc cho cả thân. Ô thép thường dùng chung cho hai tab. Tab TCVN 7888 · JIS tính PRC theo JP S-601-05 (Japan Pile): ứng suất trước dùng tiết diện quy đổi A_c,r = A_c + n_r·A_r, I_e và A_e cộng (n_r − 1)·A_r, M–N cực hạn có thép thường đàn – dẻo lý tưởng σry (300, 345 hoặc 400 MPa theo mác CB300-V, SD345, CB400-V), quy đổi thành ống mỏng nên không phụ thuộc hướng uốn. Đối chiếu ví dụ PRC D400 của file MNQ-PRC-Pile-JPP: lệch M–N ≤ 0,22 % khi dùng cùng σ thép thường (file Nhật lấy σru = 570 MPa cho CB400-V; app theo Hình 3 JP S-601-05 dùng giới hạn chảy). TCVN 7888 không quy định PRC: so với Bảng 1, Bảng 5 chỉ để tham khảo; R_al theo Phụ lục B không kể thép thường; JP dùng σbt = 6,0 MPa cho phần PRC.
 
 Nút nạp PRC D1100 thay 22 trong 44 thanh PC bằng 22Ø16 CB400-V chạy suốt thân. Còn 22 PC Ø12,6 xen kẽ RC trên vòng Ø980. Thao tác đặt lại dữ liệu tab 5574 và hình học chung, đưa toàn bộ tải về 0. Cốt gia cường cục bộ đầu cọc không được tính ở giữa thân.
 
 [PHC](phc1100.html) và [PRC](prc1100.html) là hai ví dụ tĩnh Ø1100. Tạo lại bằng `node tools/phc1100.mjs`. Cấp B60, σsp 850 MPa, ứng suất ban đầu của RC bằng 0, tổ hợp nội lực, bề rộng nứt cho phép và kích thước quy đổi kiểm tra cắt chỉ dùng để thử.
+
+## Danh mục cọc tham khảo JPP
+
+Ô **Danh mục tham khảo** (tab TCVN 7888 · JIS) liệt kê các cọc của catalog Japan Pile cùng đường kính đang chọn: JP-PHC/ST (JIS A 5373; Fc 85/105/123; loại A, B, C, AH, BH, CH; thành chuẩn, dày, siêu dày; D300–1200) và phần PRC của JP-CPRC (Fc 85/105; loại I–VI; D300–1000). Tổng cộng 301 cọc. Chọn một cọc để điền hình học, thép PC và thép thường, Fc, σce theo catalog. Muốn sửa tiếp thì nhập đè vào các ô. Các hệ số đã chọn để tính lại khớp catalog:
+
+- σbt = 7,5 MPa (JP-PHC) và 6,5 MPa (JP-CPRC), suy ra từ Mc = (σbt + σce)·Ze;
+- kt = 5,5/Fc: Qu của JP-PHC ứng với σt' = 5,5 MPa (Qal, Qas ứng với 2,4 và 3,6 MPa);
+- εcu = 0,003 (JP-PHC) và 0,0035 (JP-CPRC, JP S-601-05 Bảng 1);
+- σce lấy theo catalog qua ô **σce theo hồ sơ**. Để trống ô này thì σce tính theo hao tổn. Khi nhập, σpe = σce·Ac,r/Ap;
+- catalog JP-CPRC không ghi PCD: lấy PCD của JP-PHC cùng D, đường kính vòng thép thường Dr suy ngược từ Ie;
+- thép thường JP-CPRC dùng SD345 (σry = 345 MPa; tab 5574 quy đổi Rs = 300 MPa).
+
+Khi chọn cọc JPP, kiểm tra Mcr, Mu và Qs (chỉ JP-PHC) so với giá trị catalog: đạt khi tỷ số ≥ 0,95 (sai số 5 %). σce vẫn không được thấp hơn quá 5 %. Ral của app theo TCVN 7888 Phụ lục B, khác Nal của catalog (Nal = (σca − σce)·Ae), nên chỉ để đối chiếu. Kết quả với toàn bộ 301 cọc: Mcr/Mc = 0,986–1,022, Mu/Mu catalog = 0,964–1,018, Qs/Qu = 0,982–1,005.
+
+Dữ liệu ở `js/jpp-data.js`, trích từ hai file PDF catalog (không đưa lên repo) bằng:
+
+```bash
+uv run --no-project --with pymupdf python -I tools/extract_jpp.py Ref/JP-PHC_ST.pdf Ref/cprc.pdf
+```
+
+## Thuyết minh PDF
+
+Thuyết minh trình bày theo thứ tự: **1. Cơ sở lý thuyết** (chỉ công thức), **2. Thông số đầu vào** (hình tiết diện, bảng hình học – vật liệu, bảng hệ số, bảng giá trị tham chiếu TCVN 7888 hoặc catalog JPP), **3. Kết quả** (bảng đặc trưng tiết diện, ứng suất trước, bảng sức chịu tải có cột yêu cầu – tỷ số – đánh giá, biểu đồ và bảng M–N, cẩu lắp, so sánh với catalog JPP), **4. Kết luận**. Bảng diễn giải từng ô công thức chỉ hiện trên web.
 
 ## Tab TCVN 5574:2018
 
@@ -24,8 +47,8 @@ Nút nạp PRC D1100 thay 22 trong 44 thanh PC bằng 22Ø16 CB400-V chạy su�
 2. Chọn cấp bê tông và loại thép. Ô xanh tự tra theo [nguồn vật liệu](SO-SANH.md#nguồn-tra-vật-liệu). Kiểm tra hệ số áp dụng cho Rb và nhập ứng suất sau hao tổn. Thép JIS D dùng giả thiết tính Rs theo (14) ngoài Bảng 13. Kiểm tra lại Es và căn cứ áp dụng trước khi dùng. Dữ liệu cũ có Rb giảm được giữ qua tỷ số Rb cũ trên Rb bảng, giá trị cao hơn bảng cần xác nhận lại hệ số.
 3. Dùng σsp hữu hiệu hoặc nhập ứng suất ban đầu cùng các mục hao tổn. Dữ liệu căng trên bệ giả định một nhóm đồng tâm, truyền lực khi không có mô men. Điền Rbp nếu cần kiểm tra ứng suất khi truyền. Với JIS cần số liệu chùng từ hồ sơ.
 4. Chọn **Nhập tổ hợp tải trọng** và thêm dòng theo từng trạng thái. IS và IL là TTGH I ngắn và dài hạn, mỗi dòng có N, |M| và |Q|. Với TTGH II, nhập cặp N, |M| toàn phần và cặp N, |M| duy trì tương ứng trên cùng dòng. Phần duy trì để trống được hiểu bằng 0. N âm biểu thị kéo, N dương biểu thị nén. Xét uốn một phương. Các tải duy trì phải cùng hướng uốn với tải toàn phần. Cần xác nhận hệ số tải theo 9.3.1.3. Nhập giới hạn vết nứt theo hồ sơ. Để trống khi chưa xác định.
-5. Nhập b và h₀ quy đổi đã được xác nhận cho vành khăn để dựng N–Q. Q ngắn và dài đi cùng N của TTGH I tương ứng. Kiểm tra cắt theo (93) ở xa gối. Xem giới hạn trong SO-SANH.md.
-6. Ô tải để trống tính bằng 0. Dòng toàn 0 được bỏ qua. Khi chưa có tải hoặc bấm **Đặt tất cả tải về 0**, chỉ xuất biểu đồ thiết kế kèm nhận dạng tiết diện. Excel và CSV có tọa độ đường cong. Chưa đủ b và h₀ thì không vẽ N–Q. Đường W cần giới hạn nứt và nghiệm trong miền tính.
+5. b và h₀ để trống thì lấy quy đổi vành khăn theo JP S-601-05 (b = 0,8·be, h₀ = 7/8·(D − t/2)). Q ngắn và dài đi cùng N của TTGH I tương ứng. Kiểm tra cắt theo (93) ở xa gối. Biểu đồ N–Q có thêm đường nét đứt **Q-JIS**: Qu tham khảo theo JP S-601-05 (4.5), cách tính như macro N–Q của file Nhật (Fc mặc định σcu ≤ 85 MPa, M/Qd mặc định 1, thiếu đai thì dùng pw·wσy nhỏ nhất lý thuyết (4.2)); tổ hợp ngắn hạn có dòng so với Qu JIS. Xem giới hạn trong SO-SANH.md.
+6. Ô tải để trống tính bằng 0. Dòng toàn 0 được bỏ qua. Khi chưa có tải hoặc bấm **Đặt tất cả tải về 0**, chỉ xuất biểu đồ thiết kế kèm nhận dạng tiết diện. Excel và CSV có tọa độ đường cong. Đường W cần giới hạn nứt và nghiệm trong miền tính.
 7. Khi có tải, mã từng dòng xuất hiện trên biểu đồ và trong bảng kiểm tra. PDF hiển thị biểu đồ. Excel có bảng tổ hợp, Checks và các trang tọa độ riêng. CSV xuất theo từng đường. S và L chỉ ngắn hạn và dài hạn. I chỉ sức kháng, II chỉ hình thành nứt, W chỉ giới hạn bề rộng nứt, Q chỉ cắt. Biến dạng trong Excel tính theo ‰, trong CSV là tỷ số không thứ nguyên.
 
 Đường dẫn `index.html#method=5574` vào thẳng tab mới. Đường dẫn cũ `5574.html` tự chuyển về tab này.
@@ -71,7 +94,7 @@ File Excel gốc so với Mcr tính toán đã nhân 0,8, có thể cho kết qu
 
 ## Cách dùng
 
-1. Chọn loại cọc (A, AB, B, C) và đường kính. Chiều dày thành, Dp, số thanh và đường kính thép
+1. Chọn loại cọc (A, AB, B, C) và đường kính, hoặc chọn một cọc trong danh mục JPP. Chiều dày thành, Dp, số thanh và đường kính thép
    để trống thì lấy theo bảng thông số cọc điển hình TCVN 7888; nhập số để thay đổi.
 2. Chọn PC, PHC hoặc NPH để lấy cường độ tối thiểu theo TCVN 7888 mục 6.2. Chọn thép JIS theo Bảng 4 JIS G 3137 hoặc nhập theo hồ sơ.
 3. Chọn ngôn ngữ báo cáo, bấm **Xuất PDF** hoặc **Xuất Excel**.

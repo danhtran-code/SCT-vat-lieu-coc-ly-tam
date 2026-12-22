@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="a5899bba8d7e">
+<meta name="app-version" content="3cca03b20e75">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SCT vật liệu cọc ly tâm – TCVN 7888 và TCVN 5574</title>
 <meta name="description" content="Tính sức chịu tải theo vật liệu cọc bê tông ly tâm ứng lực trước theo TCVN 7888 và TCVN 5574, xuất báo cáo PDF và Excel.">
@@ -48,12 +48,33 @@
           <select name="Do"></select>
         </label>
       </div>
+      <label id="jpp-box">Danh mục tham khảo
+        <select name="jpp"></select>
+      </label>
+      <p class="hint" id="jpp-hint">Chọn một cọc Japan Pile (JP-PHC/ST, JP-CPRC) để điền cấu tạo, vật liệu, σ<sub>ce</sub> theo catalog và so sánh kết quả với M<sub>c</sub>, M<sub>u</sub>, Q<sub>u</sub> công bố. Vẫn sửa được từng ô sau khi chọn.</p>
       <p class="hint">Bốn ô dưới để trống thì lấy theo bảng thông số cọc điển hình TCVN 7888 (giá trị mờ trong ô).</p>
       <div class="grid2">
         <label>Chiều dày thành t (mm)<input name="t" type="number" step="any" min="0"></label>
         <label>Đường kính vòng thép D<sub>p</sub> (mm)<input name="Dp" type="number" step="any" min="0"></label>
         <label>Số thanh thép chủ N<sub>1</sub><input name="N1" type="number" step="1" min="1"></label>
         <label>Đường kính thép Ø<sub>pc</sub> (mm)<input name="dpc" type="number" step="any" min="0"></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>PRC · Thép dọc không căng</legend>
+      <div class="grid2">
+        <label>Số thanh (0 nếu PHC)<input name="ns" type="number" min="0" max="300" step="1"></label>
+        <label>Ø thanh (mm)<input name="ds" type="number" min="6" step="any"></label>
+        <label>Ø vòng (mm)<input name="Ds" type="number" step="any" placeholder="Theo vòng PC"></label>
+        <label>Mác thép<select name="grade"><option value="300">CB300-V</option><option value="345">SD345 (JIS G 3112)</option><option value="400">CB400-V</option></select></label>
+      </div>
+      <p class="hint" id="prc-r5">Để 0 nếu là cọc PHC. Có thép thường thì tab 7888 · JIS tính cọc PRC theo JP S-601-05: ứng suất trước, Mcr và M–N có kể thép thường (đàn – dẻo, σ<sub>ry</sub> = 300 hoặc 400 MPa theo mác). Thép quy đổi thành ống mỏng nên không phụ thuộc hướng uốn.</p>
+      <div id="prc-vn">
+      <label>Thanh ở đỉnh phía nén<select name="phase"><option value="1">Thép thường</option><option value="0">Thép PC</option></select></label>
+      <p class="hint">Hai vòng đều, lệch nửa bước của vòng không có thanh ở đỉnh. Chỉ nhập thép có đủ neo tại tiết diện xét. Kiểm tra riêng khoảng hở, lớp bảo vệ và hướng uốn.</p>
+      <button type="button" class="btn ghost" id="sample-prc">Nạp PRC D1100 · 22 PC + 22Ø16</button>
+      <p class="hint">Thay cấu tạo chung và đặt lại tab 5574. Ví dụ giả định B60, σsp 850 MPa, b = 280 và h₀ = 800 mm. Giới hạn nứt 0,2/0,1 mm để minh họa. Nạp mẫu sẽ đặt mọi tổ hợp về 0.</p>
       </div>
     </fieldset>
 
@@ -96,19 +117,6 @@
           <label>φ từ biến, Bảng 11<input type="number" min="0" step="any" name="creep"></label>
           <label>Nén RC thủ công (MPa)<input type="number" min="0" step="any" name="rcLoss"></label><label>Dưỡng hộ<select name="heat"><option value="0">Thường</option><option value="1">Gia nhiệt áp suất khí quyển</option></select></label>
         </div><p class="hint">Để trống σ ban đầu để dùng σsp đã nhập và nén RC theo hồ sơ. Khi nhập σ ban đầu, bỏ qua hai ô thủ công. Nhập chùng và khuôn từ hồ sơ. Riêng thanh hoặc dây TCVN căng cơ học, bỏ trống chùng để dùng (207) hoặc (209). Chỉ xét truyền lực đúng tâm, không mô men.</p></fieldset>
-      <fieldset>
-        <legend>PRC · Thép dọc không căng</legend>
-        <div class="grid2">
-          <label>Số thanh (0 nếu PHC)<input name="ns" type="number" min="0" max="300" step="1"></label>
-          <label>Ø thanh (mm)<input name="ds" type="number" min="6" step="1"></label>
-          <label>Ø vòng (mm)<input name="Ds" type="number" step="any" placeholder="Theo vòng PC"></label>
-          <label>Mác thép<select name="grade"><option value="300">CB300-V</option><option value="400">CB400-V</option></select></label>
-        </div>
-        <label>Thanh ở đỉnh phía nén<select name="phase"><option value="1">Thép thường</option><option value="0">Thép PC</option></select></label>
-        <p class="hint">Hai vòng đều, lệch nửa bước của vòng không có thanh ở đỉnh. Chỉ nhập thép có đủ neo tại tiết diện xét. Kiểm tra riêng khoảng hở, lớp bảo vệ và hướng uốn.</p>
-        <button type="button" class="btn ghost" id="sample-prc">Nạp PRC D1100 · 22 PC + 22Ø16</button>
-        <p class="hint">Thay cấu tạo chung và đặt lại tab 5574. Ví dụ giả định B60, σsp 850 MPa, b = 280 và h₀ = 800 mm. Giới hạn nứt 0,2/0,1 mm để minh họa. Nạp mẫu sẽ đặt mọi tổ hợp về 0.</p>
-      </fieldset>
       <div class="load-intro" id="load-intro">
         <strong>Tổ hợp tải trọng</strong>
         <p class="hint"><b>N âm là kéo, N dương là nén.</b> N và |Q| tính bằng kN, |M| bằng kN·m. Nhập nội lực đã tổ hợp, kể cả lệch tâm và hiệu ứng bậc hai. Ô trống tính bằng 0. Dòng toàn 0 được bỏ qua.</p>
@@ -128,7 +136,10 @@
           <label>Bước đai (mm)<input type="number" min="0" step="any" name="sw"></label>
           <label>Asw hữu hiệu (mm²)<input type="number" min="0" step="any" name="Asw"></label>
           <label>Rsw (MPa)<input type="number" min="0" step="any" name="Rsw"></label>
-        </div><p class="hint">Để trống b, h₀ thì lấy quy đổi vành khăn theo JP S-601-05: b = 0,8·be, h₀ = 7/8·(D − t/2). Áp dụng (93) cách gối ≥ 2,5h₀. Chỉ nhập Asw khi đã xác nhận cấu tạo theo 10.3 và nhánh hữu hiệu. Thiếu dữ liệu đai sẽ bỏ Qsw.</p></fieldset>
+          <label>Fc cho Qu JIS (MPa)<input type="number" min="0" max="85" step="any" name="fcQ"></label>
+          <label>M/Qd cho Qu JIS<input type="number" min="0" step="any" name="mqd" placeholder="1"></label>
+        </div><p class="hint">Để trống b, h₀ thì lấy quy đổi vành khăn theo JP S-601-05: b = 0,8·be, h₀ = 7/8·(D − t/2). Áp dụng (93) cách gối ≥ 2,5h₀. Chỉ nhập Asw khi đã xác nhận cấu tạo theo 10.3 và nhánh hữu hiệu. Thiếu dữ liệu đai sẽ bỏ Qsw.</p>
+        <p class="hint">Đường Q-JIS (nét đứt) là Qu tham khảo theo JP S-601-05 (4.5). Để trống Fc thì lấy σ<sub>cu</sub> của tab 7888, tối đa 85 MPa; để trống M/Qd thì lấy 1 như file Nhật. Thiếu dữ liệu đai thì dùng pw·wσy nhỏ nhất lý thuyết (4.2).</p></fieldset>
     </div>
     <div id="r5-inputs">
     <fieldset>
@@ -184,7 +195,9 @@
         <label>Module đàn hồi E<sub>p</sub> (MPa)<input name="Ep" type="number" step="any" min="0"></label>
         <label>Hệ số chùng ứng suất k<input name="k" type="number" step="any" min="0"></label>
         <label>σ<sub>pi</sub> / σ<sub>pu</sub><input name="kpi" type="number" step="any" min="0"></label>
+        <label>σ<sub>ce</sub> theo hồ sơ (MPa)<input name="sce_in" type="number" step="any" min="0" placeholder="Tính theo hao tổn"></label>
       </div>
+      <p class="hint">Để trống σ<sub>ce</sub> thì tính theo hao tổn Phụ lục A TCVN 7888. Nhập σ<sub>ce</sub> của nhà sản xuất (ví dụ catalog JPP) thì dùng giá trị đó, σ<sub>pe</sub> suy ngược từ σ<sub>ce</sub>.</p>
     </fieldset>
 
     <fieldset>
@@ -233,7 +246,6 @@
       <button class="tab" data-tab="rep" role="tab" type="button">Xem trước báo cáo</button>
     </nav>
     <div id="tab-res" class="tabpane">
-      <p class="warn" id="r5-rc" hidden>Đang dùng hình học có thép thường ở tab 5574. R5 chỉ xét thép PC. Kiểm tra lại cấu tạo trước khi sử dụng.</p>
       <p id="vn-scope" class="warn" hidden>TCVN 5574:2018 · Kiểm tra tiết diện. Xem giả thiết và giới hạn ở từng mục. Chưa xét ổn định và đất nền. <a href="phc1100.html" target="_blank" rel="noopener">Ví dụ PHC-C1100</a> · <a href="prc1100.html" target="_blank" rel="noopener">Ví dụ PRC Ø1100</a></p>
       <button type="button" id="jump-loads" class="load-add" hidden>Nhập tổ hợp tải trọng</button>
       <div id="load-output" hidden></div>
@@ -263,27 +275,29 @@
 <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=090a1b80e5",
-    "./js/calc.js": "./js/calc.js?v=ddb2482b50",
-    "./js/checks5574.js": "./js/checks5574.js?v=1b0bbb03f9",
+    "./js/app.js": "./js/app.js?v=c16d9abb6f",
+    "./js/calc.js": "./js/calc.js?v=fa5548ebd7",
+    "./js/checks5574.js": "./js/checks5574.js?v=a5c350f216",
     "./js/data.js": "./js/data.js?v=a1c028d7b5",
     "./js/example5574.js": "./js/example5574.js?v=e5d9340580",
-    "./js/export-xlsx.js": "./js/export-xlsx.js?v=24eb36efc5",
-    "./js/figures.js": "./js/figures.js?v=c3ad336e42",
+    "./js/export-xlsx.js": "./js/export-xlsx.js?v=71035bec8d",
+    "./js/figures.js": "./js/figures.js?v=e87d9ca88b",
     "./js/fmt.js": "./js/fmt.js?v=eb5ef18c80",
+    "./js/jpp-data.js": "./js/jpp-data.js?v=c2fa796a54",
+    "./js/jpp.js": "./js/jpp.js?v=b2e8164272",
     "./js/loads.js": "./js/loads.js?v=4e54a2eaa5",
     "./js/materials.js": "./js/materials.js?v=e8a4ba97a7",
     "./js/render-html.js": "./js/render-html.js?v=5f562330ac",
     "./js/render-pdf.js": "./js/render-pdf.js?v=4aeeba8a84",
-    "./js/report.js": "./js/report.js?v=7b9160d102",
-    "./js/results5574.js": "./js/results5574.js?v=e5ca7b5f78",
-    "./js/rows.js": "./js/rows.js?v=1f8258e603",
-    "./js/view5574.js": "./js/view5574.js?v=26734c2785",
-    "./js/vn.js": "./js/vn.js?v=f7a690dade"
+    "./js/report.js": "./js/report.js?v=6d188ac575",
+    "./js/results5574.js": "./js/results5574.js?v=a004d3b27f",
+    "./js/rows.js": "./js/rows.js?v=d3b3a85e27",
+    "./js/view5574.js": "./js/view5574.js?v=b08836b100",
+    "./js/vn.js": "./js/vn.js?v=8340bed8d3"
   }
 }
 </script>
 <!-- importmap:end -->
-<script type="module" src="js/app.js?v=090a1b80e5"></script>
+<script type="module" src="js/app.js?v=c16d9abb6f"></script>
 </body>
 </html>

@@ -32,11 +32,11 @@ export function report5574(r, info, lang) {
       [tr("Đường kính thép tương đương", "Equivalent bar diameter"), "Ø_{pc}", "mm", r.dpc],
       [tr("Diện tích PC", "PC area"), "A_{p}", "mm²", r.Ap],
       ...(r.As?[
-        [tr("Thép dọc thường","Passive bars"),"CB"+r.p.grade+"-V","mm",r.p.ns+" Ø"+r.p.ds],
+        [tr("Thép dọc thường","Passive bars"),(r.p.grade===345?"SD345":"CB"+r.p.grade+"-V"),"mm",r.p.ns+" Ø"+r.p.ds],
         [tr("Vòng thép thường","Passive ring"),"D_{s}","mm",r.p.Ds??r.Dp],
         [tr("Diện tích thép thường","Passive area"),"A_{s}","mm²",r.As],
         [tr("Kéo/nén bảng 13","Tension/compression Table 13"),"R_{s}=R_{sc}","MPa",r.fy],
-        [tr("Thanh ở đỉnh","Top bar"),"—","—",r.p.phase?"CB"+r.p.grade+"-V":"PC"]
+        [tr("Thanh ở đỉnh","Top bar"),"—","—",r.p.phase?(r.p.grade===345?"SD345":"CB"+r.p.grade+"-V"):"PC"]
       ]:[]),
       [tr("Diện tích bê tông thuần", "Net concrete area"), "A_{c}", "mm²", r.Ac],
     ]],

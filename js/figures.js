@@ -29,9 +29,9 @@ export function sectionFigure(r, lang = "vi") {
     items.push({ t: "circle", cx: cx + Rp * Math.cos(a), cy: cy + Rp * Math.sin(a), r: rb, fill: ink });
   }
   for(const {angle} of r.passive||[]){
-    const radius=(r.p.Ds??r.Dp)*s/2;
+    const radius=(r.Dr??r.p.Ds??r.Dp)*s/2;
     items.push({t:"circle",cx:cx+radius*Math.sin(angle),cy:cy-radius*Math.cos(angle),
-      r:r.p.ds*s/2,fill:"#bf5019"});
+      r:Math.max(0.55,(r.ds??r.p.ds)*s/2),fill:"#bf5019"});
   }
   // chú thích thép
   const a0 = -Math.PI / 2 + (2 * Math.PI * Math.min(1, N - 1)) / N + (r.offset||0);
@@ -275,7 +275,7 @@ export function interaction(series){
   series.forEach(({id,color,points,demands=[]},i)=>{
     label(36+i*32,9,id,"middle",color);
     items.push({t:"poly",pts:points.map(p=>[X(p),Y(p)]),stroke:color,w:.65,
-      dash:i&&id==="II-L"?[1.5,1.5]:undefined});
+      dash:i&&id==="II-L"?[1.5,1.5]:id==="Q-JIS"?[2.5,1.2]:undefined});
     for(const demand of demands){
       const ink=series.length===1?"#b73028":color;
       items.push({t:"circle",cx:X(demand),cy:Y(demand),r:1.25,fill:ink});

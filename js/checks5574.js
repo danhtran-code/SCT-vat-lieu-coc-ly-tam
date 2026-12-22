@@ -4,7 +4,7 @@ const modulus={40:36000,45:37000,50:38000,55:39000,60:39500,70:41000,80:42000,90
 export const checkDefaults={
   Rbp:null,transfer:0.7,jack:null,relax:null,temp:null,bed:null,slip:null,spanPC:null,creep:null,heat:0,rcLoss:null,
   ...loadDefaults,wS:null,wD:null,bond:0.5,
-  bw:null,hwork:null,sw:null,Asw:null,Rsw:null
+  bw:null,hwork:null,sw:null,Asw:null,Rsw:null,fcQ:null,mqd:null
 };
 const valid=x=>Number.isFinite(x)&&x>=0;
 const requireData=(ok,msg)=>{if(!ok)throw Error(msg)};
@@ -87,6 +87,43 @@ function shear(g,model,factor){
   // 8.1.3.3.2 chỉ cho φn tới σt = Rbt: đóng đường cong bằng đoạn thẳng đứng xuống Q = 0 tại giới hạn này.
   if(points.length)points.unshift({...points[0],capacity:0,strip:0,concrete:0,steel:0,spacing:0,phi:0,closing:true});
   return {at,points,q,use,b,h,src,auto};
+}
+
+// Đường cong Qu theo JP S-601-05 (4.5), giống macro Get_NQ_PRC của file MNQ-PRC (Japan Pile):
+// Qu = 0,80·be·j·{0,115·ku·kp·(Fc + 17,7)/(M/Qd + 0,115) + 0,657·pw·wσy + 0,102·(σe + N/(be·j))}
+// 0,657·pw·wσy ≤ 4,87 (pw·wσy > 7,4); 0,102·(σe + σo') = 2,79 khi σe + σo' > 27,4 MPa.
+// Miền N lấy theo hai đầu đường M–N cực hạn ngắn hạn. Đơn vị mm, MPa, kN.
+export const KU={300:.82,350:.76,400:.73};
+export function quJIS(g,model){
+  const p=g.p,{be,j}=shearSection(g.Do,g.t);
+  const fcu=Number.isFinite(p.fcu)&&p.fcu>0?p.fcu:80;
+  const Fc=p.fcQ??Math.min(fcu,85), mqd=p.mqd??1;
+  requireData(Fc>0&&Fc<=85&&mqd>0,'Kiểm tra Fc (≤ 85 MPa) và M/Qd cho Qu JIS.');
+  const ku=KU[g.Do]??.72;
+  const as=model.Ap+(model.As||0), pg=as/(be*j), kp=.82*(100*pg/4)**.23;
+  // pw·wσy: theo đai đã nhập, nếu không thì giá trị lý thuyết nhỏ nhất (4.2) của cọc "tiêu chuẩn".
+  const dp=g.Do<=600?10.38:g.Do<=1000?11.53:13.10;
+  const pwMin=1.225*(g.Dp+dp)/be;
+  const {Asw,Rsw,sw}=p, given=Asw>0&&Rsw>0&&sw>0;
+  const pw=given?Asw*Rsw/(be*sw):pwMin;
+  const steel=pw>7.4?4.87:.657*pw;
+  const se=g.pre.P/g.pre.Ared;
+  const concrete=.115*ku*kp*(Fc+17.7)/(mqd+.115);
+  const k=.8*be*j/1000;
+  const at=N=>{
+    const s=se+1000*N/(be*j), axial=s>27.4?2.79:.102*s;
+    return {N,capacity:Math.max(0,k*(concrete+steel+axial)),axial,s};
+  };
+  const Nmid=(27.4-se)*be*j/1000;
+  const min=model.min,max=model.max;
+  const top=Math.min(Math.max(Nmid,0),max);
+  const Ns=[...Array.from({length:20},(_,i)=>min*(20-i)/20),
+    ...Array.from({length:31},(_,i)=>top*i/30),...(top<max?[max]:[])];
+  const points=Ns.map(at);
+  // Đóng hai đầu xuống Q = 0 như đường M–N.
+  points.unshift({N:min,capacity:0,closing:true});
+  points.push({N:max,capacity:0,closing:true});
+  return {at,points,be,j,ku,kp,pg,Fc,mqd,pw,pwMin,given,steel,se,concrete,k,Nmid,dp};
 }
 
 function service(g,model){
@@ -246,7 +283,7 @@ export function checks(g,short,long){
   const p=g.p;
   requireData([p.wS,p.wD,p.sw,p.Asw,p.Rsw].every(v=>v==null||valid(v))&&[.5,.8].includes(p.bond),'Kiểm tra dữ liệu nứt và cắt.');
   const loads=loadRows(p);
-  const svc=service(g,short),qs=shear(g,short,1),ql=shear(g,long,.9);
+  const svc=service(g,short),qs=shear(g,short,1),ql=shear(g,long,.9),qj=quJIS(g,short);
   // Independent concentric checks (52), (165). Keep them distinct from
   // the strain-compatible interaction curves (9.2.4 and 9.3.2.2.5).
   const T52=(short.Ap*p.Rs+short.As*short.fy)/1000;
@@ -288,7 +325,7 @@ export function checks(g,short,long){
       curve:total?shortCurve(sust):null});
   });
   const first=serviceCases[0];
-  return {cr:svc?.points,qs,ql,strength,serviceCases,T52,T165,
+  return {cr:svc?.points,qs,ql,qj,strength,serviceCases,T52,T165,
     widthLong:svc?.locus(p.wD==null?null:p.wD/1.4),
     widthShort:serviceCases.some(c=>c.total)?first?.curve:shortCurve({w:0}),
     full:first?.full,sust:first?.sust,wd:first?.wd,ws:first?.ws};

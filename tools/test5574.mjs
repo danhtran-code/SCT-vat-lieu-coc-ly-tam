@@ -142,7 +142,7 @@ assert.equal(calculate5574({...bed,jack:950,slip:0,temp:0,bed:0,creep:0}).pre.lo
 assert.ok(calculate5574({...bed,relax:null}).errors.length)
 for(const lang of ['vi','en']){
   const view=report5574(sample,{},lang)
-  assert.deepEqual(view.series.map(v=>v.id),['I-S','I-L','II-S','II-L','W-S','W-L','Q-S','Q-L'])
+  assert.deepEqual(view.series.map(v=>v.id),['I-S','I-L','II-S','II-L','W-S','W-L','Q-S','Q-L','Q-JIS'])
   assert.doesNotMatch(reportToHtml(view.blocks),/NaN|undefined|Infinity/)
 }
 console.log("D1100 · 22 PC + 22 RC, hao tổn, nứt, cắt và xuất biểu đồ OK")
@@ -179,3 +179,32 @@ assert.ok(calculate5574({loads:{II:[{MD:-5}]}}).errors.length)
 // Không nhập b, h0: vẫn kiểm tra cắt nhờ quy đổi JP (D400 t65, chưa tính đai → Qu ≈ 44 kN < 100 kN)
 assert.equal(report5574(calculate5574({QS:100}),{},'vi').summary.tables[1].rows[0].cells[7],'Vượt Q')
 console.log("Tổ hợp độc lập và chế độ chỉ biểu đồ OK")
+
+// Qu theo JP S-601-05 (4.5) / macro Get_NQ_PRC
+{
+  const r=calculate5574({Do:300,cls:'A'}), q=r.extra.qj
+  // (4.2) với cấu tạo D300 chuẩn khớp bảng 2,16 của JP S-601-05
+  assert.ok(Math.abs(q.pwMin-2.16)<.01)
+  assert.ok(Math.abs(calculate5574({Do:350,cls:'A'}).extra.qj.pwMin-2.41)<.01)
+  const A=Math.PI*r.t*(r.Do-r.t), be=(1.19-1.24*r.t/r.Do)*A/r.Do, j=7/8*(r.Do-r.t/2)
+  const pg=r.Ap/(be*j), kp=.82*(100*pg/4)**.23, se=r.pre.P/r.pre.Ared
+  const hand=N=>.8*be*j*(.115*.82*kp*(80+17.7)/(1+.115)+.657*q.pwMin+.102*(se+1000*N/(be*j)))/1000
+  for(const N of [-200,0,500])assert.ok(Math.abs(q.at(N).capacity-hand(N))<1e-9)
+  // σe + σo' > 27,4 MPa: số hạng dọc trục = 2,79, đường cong nằm ngang
+  assert.equal(q.at(q.Nmid+100).axial,2.79)
+  assert.ok(Math.abs(q.at(q.Nmid+100).capacity-q.at(r.max).capacity)<1e-9)
+  // Hai đầu đóng về Q = 0, miền N theo đường I-S
+  assert.deepEqual([q.points[0].N,q.points[0].capacity,q.points.at(-1).N,q.points.at(-1).capacity],[r.min,0,r.max,0])
+  // Đai lớn: 0,657·pw·wσy giới hạn 4,87
+  const big=calculate5574({Do:300,cls:'A',Asw:200,sw:20,Rsw:400}).extra.qj
+  assert.ok(big.given&&big.pw>7.4&&big.steel===4.87)
+  // M/Qd và Fc nhập tay
+  const m2=calculate5574({Do:300,cls:'A',mqd:2,fcQ:60}).extra.qj
+  assert.ok(m2.at(0).capacity<q.at(0).capacity)
+  assert.ok(calculate5574({Do:300,cls:'A',fcQ:90}).errors.length)
+  // Báo cáo có đường Q-JIS và dòng kiểm tra Qu cho tổ hợp ngắn hạn
+  const rep=report5574(calculate5574({Do:300,cls:'A',NEd:100,QS:100}),{},'vi').summary
+  assert.ok(rep.series.some(s=>s.id==='Q-JIS'))
+  assert.ok(rep.rows.some(r=>String(r[0]).includes('Qu JIS')))
+  console.log('Qu JIS OK', q.at(0).capacity.toFixed(1))
+}

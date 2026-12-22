@@ -52,7 +52,7 @@ export async function exportXlsx(r, info, lang = "vi") {
   const sections = [
     ...GROUPS.map((g) => ({ title: g[lang], rows: g.rows })),
     { title: L.coefs, rows: COEFS.map((c) => ({ ...c, sym: "", coef: true })) },
-    { title: L.stds, rows: STD_ROWS.map((s) => ({ ...s, std: true })) },
+    { title: r.std.src === "jpp" ? (vi ? "Giá trị tham chiếu catalog JPP: " : "JPP catalogue reference: ") + r.std.label : L.stds, rows: STD_ROWS.map((s) => ({ ...s, std: true })) },
   ];
   for (const s of sections) {
     layout.push({ row: row++, group: s.title });
@@ -67,19 +67,21 @@ export async function exportXlsx(r, info, lang = "vi") {
 
   // công thức đặc biệt
   const special = {
+    ...(r.sceUser ? { sce: null, spe: "{sce}*{Acr}/{Ap}" } : {}),
     Ec: r.EcAuto ? "33500*0.95*(25/24)^2*({fcu}/60)^(1/3)" : null,
     Mu: `'M-N'!D${muRow}`,
   };
-  const INPUTS = new Set(["cls", "Do", "t", "Dp", "N1", "dpc", "fcu", "Ec", "eps_s", "psi", "fpu", "fpy", "Ep", "k", "L", "layers"]);
+  const INPUTS = new Set(["cls", "Do", "t", "Dp", "N1", "dpc", "fcu", "Ec", "eps_s", "psi", "fpu", "fpy", "Ep", "k", "L", "layers", "ns", "ds", "Dr", "fry", "Er"]);
 
+  const jpp = r.std.src === "jpp";
   // [tỷ số, điều kiện đạt (F# = ô tỷ số), chữ khi không đạt, định dạng]
   const NOK = vi ? "Không thỏa TCVN" : "Not satisfied";
   const NOK2 = vi ? "Không đảm bảo" : "Not satisfied";
   const checkF = {
     sce: ["({sce}-{std.sce})/{std.sce}", "F#>=-0.05", vi ? "Không thỏa" : "Not satisfied", "0.0%"],
-    Mcr: ["{Mcr}/{std.Mcr}", "F#>=1", NOK, "0.00"],
-    Mu: [r.checks.Mu.ref === "table" ? "{Mu}/{std.Mcr}" : "{Mu}/{Mcr}", "F#>={std.ratio}", NOK, "0.00"],
-    Qs: ["{Qs}/{std.Q}", "F#>=1", NOK, "0.00"],
+    Mcr: ["{Mcr}/{std.Mcr}", jpp ? "F#>=0.95" : "F#>=1", NOK, "0.00"],
+    Mu: [jpp ? "{Mu}/{std.Mu}" : r.checks.Mu.ref === "table" ? "{Mu}/{std.Mcr}" : "{Mu}/{Mcr}", jpp ? "F#>=0.95" : "F#>={std.ratio}", NOK, "0.00"],
+    Qs: ["{Qs}/{std.Q}", jpp ? "F#>=0.95" : "F#>=1", NOK, "0.00"],
     M1: ["{Mcr}/{M1}", "F#>{SF}", vi ? "Không đảm bảo – không cẩu móc C 2 đầu" : NOK2, "0.00"],
     M2: ["{Mcr}/{M2}", "F#>{SF}", NOK2, "0.00"],
     M3: ["{Mcr}/{M3}", "F#>{SF}", NOK2, "0.00"],
@@ -113,7 +115,7 @@ export async function exportXlsx(r, info, lang = "vi") {
     if (tpl) c.value = { formula: sub(tpl), result: result ?? undefined };
     else c.value = result;
     c.numFmt = numFmt(rw.dec);
-    const isInput = INPUTS.has(rw.key) || rw.coef || rw.std;
+    const isInput = INPUTS.has(rw.key) || rw.coef || rw.std || (r.sceUser && rw.key === "sce");
     c.font = isInput ? { bold: true, color: { argb: RED } } : { bold: ["Mcr", "Mu", "Ral", "Ras", "Pmax", "Ts", "Qs"].includes(rw.key) };
     if (rw.chk && checkF[rw.chk] && r.checks[rw.chk]) {
       const [fr, cond, nok, nf] = checkF[rw.chk];
@@ -138,8 +140,8 @@ export async function exportXlsx(r, info, lang = "vi") {
   mn.getCell("A1").font = { bold: true, size: 12, color: { argb: BLUE } };
   mn.mergeCells("A2:E3");
   mn.getCell("A2").value = vi
-    ? `Mcr(N) = Mcr + N·Ze/Ae (JIS A 5373 E.1), chỉ trong đoạn nằm dưới đường cực hạn. JIS A 5373 / COPITA: bê tông song tuyến tới σcu, εcu = ${r.ecu}; thép PC ba đoạn σpy → σpu tại 0.015, εpu = ${r.p.eps_pu}; ứng suất trước bằng dời gốc; 40 thanh quy đổi trên vòng Dp; γm thép = ${r.p.gms}. x là độ sâu trục trung hòa. N âm là kéo. Nmin = −Ap·σpu/γm.`
-    : `Mcr(N) = Mcr + N·Ze/Ae (JIS A 5373 E.1), only where it lies below the ultimate curve. JIS A 5373 / COPITA: bilinear concrete to σcu, εcu = ${r.ecu}; trilinear PC-bar σpy to σpu at 0.015, εpu = ${r.p.eps_pu}; prestress by origin shift; 40 equivalent bars on Dp; steel γm = ${r.p.gms}. x is the neutral-axis depth. Negative N denotes tension. Nmin = −Ap·σpu/γm.`;
+    ? `Mcr(N) = Mcr + N·Ze/Ae (JIS A 5373 E.1), chỉ trong đoạn nằm dưới đường cực hạn. JIS A 5373 / COPITA: bê tông song tuyến tới σcu, εcu = ${r.ecu}; thép PC ba đoạn σpy → σpu tại 0.015, εpu = ${r.p.eps_pu}; ứng suất trước bằng dời gốc; 40 thanh quy đổi trên vòng Dp; γm thép = ${r.p.gms}. x là độ sâu trục trung hòa. N âm là kéo. Nmin = −Ap·σpu/γm${r.prc ? ` − Ar·σry. PRC theo JP S-601-05: ${r.ns} thép thường Ø${r.ds} trên vòng ${r.Dr} mm, đàn – dẻo σry = ${r.fry} MPa` : ""}.`
+    : `Mcr(N) = Mcr + N·Ze/Ae (JIS A 5373 E.1), only where it lies below the ultimate curve. JIS A 5373 / COPITA: bilinear concrete to σcu, εcu = ${r.ecu}; trilinear PC-bar σpy to σpu at 0.015, εpu = ${r.p.eps_pu}; prestress by origin shift; 40 equivalent bars on Dp; steel γm = ${r.p.gms}. x is the neutral-axis depth. Negative N denotes tension. Nmin = −Ap·σpu/γm${r.prc ? ` − Ar·σry. PRC per JP S-601-05: ${r.ns} deformed bars Ø${r.ds} on ${r.Dr} mm ring, elastic–plastic σry = ${r.fry} MPa` : ""}.`;
   mn.getCell("A2").alignment = { wrapText: true, vertical: "top" };
   mn.getCell("A2").font = { size: 9, italic: true };
   const mh = mn.getRow(4);

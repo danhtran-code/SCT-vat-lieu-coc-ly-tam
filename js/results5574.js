@@ -30,6 +30,8 @@ export function results(r,tr){
       row(code+" · Qsw,1","kN",v.steel);
       row(code+" · (88)","kN",v.strip);
     }
+    const j=Q&&c.id==="IS"&&e.qj&&N>=e.qj.points[0].N&&N<=e.qj.points.at(-1).N?e.qj.at(N):null;
+    if(j)row(code+" · Qu JIS (4.5)","kN",Q,j.capacity);
   }
   const serviceRows=[];
   for(const c of e.serviceCases){
@@ -111,6 +113,16 @@ export function results(r,tr){
     const demands=ultimate(id==="Q-S"?"IS":"IL").filter(c=>c.Q).map(c=>({N:c.N,capacity:c.Q,code:c.code}));
     if(model)add(id,"N–Q · "+label,model.points,color,demands);
     if(model&&!model.use)notes.push(id+tr(" · Không tính đóng góp của đai."," · No transverse steel contribution."));
+  }
+  const qj=e.qj;
+  if(qj){
+    add("Q-JIS","Qu · JP S-601-05 (4.5)",qj.points,"#5b6b00");
+    notes.push(tr(
+      "Q-JIS là sức kháng cắt cực hạn tham khảo theo JP S-601-05 (4.5), cách tính như macro N–Q của file MNQ-PRC (Japan Pile): Qu = 0,80·be·j·{0,115·ku·kp·(Fc + 17,7)/(M/Qd + 0,115) + 0,657·pw·wσy + 0,102·(σe + N/(be·j))}; 0,657·pw·wσy lấy 4,87 khi pw·wσy > 7,4 MPa; 0,102·(σe + σo') lấy 2,79 khi σe + σo' > 27,4 MPa. Miền N theo hai đầu đường I-S. Đây là kiểm tra tham khảo, không thay kiểm tra cắt theo TCVN 5574.",
+      "Q-JIS is the reference ultimate shear per JP S-601-05 (4.5), computed as the N–Q macro of the MNQ-PRC workbook (Japan Pile): Qu = 0.80·be·j·{0.115·ku·kp·(Fc + 17.7)/(M/Qd + 0.115) + 0.657·pw·wσy + 0.102·(σe + N/(be·j))}; 0.657·pw·wσy = 4.87 when pw·wσy > 7.4 MPa; 0.102·(σe + σo') = 2.79 when σe + σo' > 27.4 MPa. N range follows the ends of curve I-S. Reference only; it does not replace the TCVN 5574 shear check.")+
+      " be = "+fmt(qj.be,1)+" mm, j = "+fmt(qj.j,1)+" mm, ku = "+fmt(qj.ku,2)+", pg = "+fmt(qj.pg,4)+", kp = "+fmt(qj.kp,3)+
+      ", Fc = "+fmt(qj.Fc,1)+" MPa, M/Qd = "+fmt(qj.mqd,2)+", σe = "+fmt(qj.se,2)+" MPa, pw·wσy = "+fmt(qj.pw,2)+" MPa"+
+      (qj.given?tr(" (theo Asw, sw, Rsw)"," (from Asw, sw, Rsw)"):tr(" (giá trị nhỏ nhất lý thuyết (4.2) = 1,225·(Dp + dp)/be, dp = "," (theoretical minimum (4.2) = 1.225·(Dp + dp)/be, dp = ")+fmt(qj.dp,2)+" mm)")+".");
   }
   notes.push(tr("Cắt theo (88), (93)–(96), (98) và 8.1.3.3.2. Chỉ xét cách gối ≥ 2,5h0. Cần xác nhận b, h0 quy đổi, cấu tạo 10.3 và đai hữu hiệu cho vành khăn. Qsw = 0 nếu thiếu dữ liệu hoặc không đạt (96). Chưa kiểm tra mô men trên tiết diện nghiêng.",
     "Shear per (88), (93)–(96), (98) and 8.1.3.3.2 at ≥ 2.5h0 from supports. Verify effective annular dimensions, links and detailing per 10.3. No link credit if incomplete or (96) fails. Inclined section bending excluded.")+

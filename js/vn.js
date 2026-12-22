@@ -12,8 +12,9 @@ export function section({D,t,P,n,d,B,R,S,E,p,pcArea,ns=0,ds=16,Ds=P,grade=400,ph
  const r=D/2,h=r-t,a=pcArea??Math.PI*d*d/4,A=Math.PI*t*(D-t)
  if(!Number.isInteger(ns)||ns<0||ns>300||ns===1||!(a>0&&Number.isFinite(a)))
    throw Error('Kiểm tra số thanh thép thường và diện tích PC.')
- const fy=grade===300?260:grade===400?350:0
- if(ns && (!fy||![0,1].includes(phase)||![6,8,10,12,14,16,18,20,22,25,28,32,36,40,50].includes(ds)||
+ // SD345 (JIS G 3112, cọc JPP): giả thiết Rs = 345/1,15 như cách dùng thép PC JIS.
+ const fy=grade===300?260:grade===400?350:grade===345?300:0
+ if(ns && (!fy||![0,1].includes(phase)||![6,8,10,12,14,16,18,20,22,25,28,32,36,40,50,12.7,15.9,19.1,22.2,25.4,28.6,31.8].includes(ds)||
     !Number.isFinite(Ds)||Ds-ds<=2*h||Ds+ds>=D||Ds*Math.sin(Math.PI/ns)<=ds))
    throw Error('Kiểm tra mác, đường kính, số thanh và vòng thép thường.')
  const as=ns?Math.PI*ds*ds/4:0,As=ns*as,Ac=A-n*a-As

@@ -1,7 +1,7 @@
 // Nội dung báo cáo (theo sheet "TM" tiếng Việt và "Report_E" tiếng Anh của file gốc),
 // dựng thành danh sách khối để vẽ ra HTML (xem trước) và PDF.
 import { fmt } from "./fmt.js";
-import { GROUPS, STD_ROWS, COEFS, getVal, unitText } from "./rows.js";
+import { groupsFor, STD_ROWS, COEFS, getVal, unitText } from "./rows.js";
 import { sectionFigure, mnFigure, interaction } from "./figures.js";
 
 const T = {
@@ -73,6 +73,7 @@ const T = {
     appHead: ["TT", "Thông số", "Ký hiệu", "Đơn vị", "Giá trị", "Kiểm tra"],
     coefs: "Hệ số tính toán", stds: "Giá trị quy định theo TCVN 7888:2014",
     srcNote: "Ghi chú: giá trị t, D_{p}, N_{1}, Ø_{pc} lấy theo bảng thông số cọc điển hình TCVN 7888:2014 trừ khi người dùng nhập khác.",
+    prc: (ns, ds, Dr, fy) => `Cọc PRC: thêm ${ns} thanh thép thường Ø${ds} trên vòng D_{r} = ${Dr} mm, σ_{ry} = ${fy} MPa, E_{r} = 200000 MPa. Cách tính theo JP S-601-05 (Japan Pile) mục 2: ứng suất trước dùng tiết diện quy đổi có thép thường A_{c,r} = A_{c} + n_{r}A_{r} (n_{r} = E_{r}/E_{c}); I_{e}, A_{e} cộng thêm (n_{r} − 1)A_{r}; M–N cực hạn có thép thường đàn – dẻo lý tưởng (Hình 3). TCVN 7888 không quy định cọc PRC: so sánh với Bảng 1, Bảng 5 (cọc PHC cùng loại) chỉ để tham khảo. R_{al}, R_{as} theo Phụ lục B không kể thép thường. JP S-601-05 dùng σ_{bt} = 6,0 MPa cho phần PRC; kiểm tra lại hệ số σ_{bt}/σ_{cu}.`,
   },
   en: {
     title1: "BEARING CAPACITY OF SPUN PRESTRESSED CONCRETE PILE BY MATERIAL",
@@ -142,6 +143,7 @@ const T = {
     appHead: ["No.", "Parameters", "Symbol", "Unit", "Value", "Check"],
     coefs: "Calculation factors", stds: "Specified values according to TCVN 7888:2014",
     srcNote: "Note: t, D_{p}, N_{1}, Ø_{pc} are taken from the typical pile table of TCVN 7888:2014 unless entered by the user.",
+    prc: (ns, ds, Dr, fy) => `PRC pile: ${ns} non-prestressed deformed bars Ø${ds} on D_{r} = ${Dr} mm, σ_{ry} = ${fy} MPa, E_{r} = 200000 MPa. Method per JP S-601-05 (Japan Pile) section 2: prestress uses the transformed area with deformed bars A_{c,r} = A_{c} + n_{r}A_{r} (n_{r} = E_{r}/E_{c}); I_{e}, A_{e} include (n_{r} − 1)A_{r}; the ultimate M–N includes the deformed bars as elastic–perfectly plastic (Fig. 3). TCVN 7888 has no provision for PRC piles: comparison with Tables 1 and 5 (PHC of the same class) is for reference only. R_{al}, R_{as} per Annex B ignore the deformed bars. JP S-601-05 uses σ_{bt} = 6.0 MPa for the PRC part; check the ratio σ_{bt}/σ_{cu}.`,
   },
 };
 
@@ -155,9 +157,10 @@ export function checkText(r, chk, lang) {
   if (!c) return "";
   const ok = c.ok ? L.ok : L.nok;
   if (chk === "sce") return `${pct(c.ratio)} · ${ok}`;
-  if (chk === "Mu") return `Mu/Mcr = ${fmt(c.ratio, 2)} · ${ok}`;
-  if (chk === "Mcr") return `Mcr/Mcr,tc = ${fmt(c.ratio, 2)} · ${ok}`;
-  if (chk === "Qs") return `Qs/Qtc = ${fmt(c.ratio, 2)} · ${ok}`;
+  const j = r.std.src === "jpp";
+  if (chk === "Mu") return `${j ? "Mu/Mu,JPP" : c.ref === "table" ? "Mu/Mcr,tc" : "Mu/Mcr"} = ${fmt(c.ratio, 2)} · ${ok}`;
+  if (chk === "Mcr") return `${j ? "Mcr/Mc,JPP" : "Mcr/Mcr,tc"} = ${fmt(c.ratio, 2)} · ${ok}`;
+  if (chk === "Qs") return `${j ? "Qs/Qu,JPP" : "Qs/Qtc"} = ${fmt(c.ratio, 2)} · ${ok}`;
   return `K = ${fmt(c.ratio, 2)} · ${c.ok ? "OK" : lang === "en" ? "Not satisfied" : "Không đảm bảo"}`;
 }
 
@@ -165,10 +168,10 @@ export function r5Tension(r,lang="vi") {
   const en=lang==="en",d=r.mn.demand;
   const note=en?"Negative N denotes tension. The branch beyond −Ts uses the PC-bar law up to ε_{pu}. Nmin is not an allowable tensile load under TCVN 7888. Verify anchorage and joints separately."
     :"N âm là kéo. Đoạn sau −Ts dùng quan hệ ứng suất của thép PC tới ε_{pu}. Nmin không phải tải kéo cho phép theo TCVN 7888. Kiểm tra riêng neo và mối nối.";
-  const lines=[{t:"note",s:note},{t:"eq",lines:["N_{min} = −A_{p}·σ_{pu}/(1000·γ_{m}) = "+fmt(r.mn.Nmin)+" kN"]}];
+  const lines=[{t:"note",s:note},{t:"eq",lines:[(r.prc?"N_{min} = −(A_{p}·σ_{pu}/γ_{m} + A_{r}·σ_{ry})/1000 = ":"N_{min} = −A_{p}·σ_{pu}/(1000·γ_{m}) = ")+fmt(r.mn.Nmin)+" kN"]}];
   lines.push({t:"note",s:en
-    ?`Both ends of the curve close at M = 0: N_{min} with all PC-bars at ε_{pu}, and N_{0} = ${fmt(r.mn.Nmax,1)} kN with the whole section at ε_{cu} (uniform compression).`
-    :`Hai đầu đường cong khép về M = 0: N_{min} khi toàn bộ thép PC đạt ε_{pu}, và N_{0} = ${fmt(r.mn.Nmax,1)} kN khi toàn tiết diện đạt ε_{cu} (nén đều).`});
+    ?`Both ends of the curve close at M = 0: N_{min} with all PC-bars at ε_{pu}${r.prc?" (deformed bars yielded)":""}, and N_{0} = ${fmt(r.mn.Nmax,1)} kN with the whole section at ε_{cu} (uniform compression).`
+    :`Hai đầu đường cong khép về M = 0: N_{min} khi toàn bộ thép PC đạt ε_{pu}${r.prc?" (thép thường đã chảy)":""}, và N_{0} = ${fmt(r.mn.Nmax,1)} kN khi toàn tiết diện đạt ε_{cu} (nén đều).`});
   if(d){
     const label=d.limit==null?(en?"Outside N range":"Ngoài miền N"):d.M>d.limit?(en?"Moment exceeded":"Vượt M"):(en?"Inside curve":"Trong đường bao");
     const axial=d.exceedsTs?(en?"Beyond −Ts":"Vượt mốc −Ts"):"—";
@@ -181,172 +184,127 @@ export function r5Tension(r,lang="vi") {
   return lines;
 }
 
-export function buildReport(r, info, lang = "vi") {
-  const L = texts(lang);
-  const p = r.p;
-  const B = [];
-  const f = fmt;
-  const E = (v) => f(v, "e");
+// ---------------------------------------------------------------------- thuyết minh
+// Bố cục: 1. Cơ sở lý thuyết (chỉ công thức) → 2. Thông số đầu vào (bảng)
+// → 3. Kết quả tính toán (bảng, biểu đồ) → 4. Kết luận.
+const N = {
+  vi: {
+    s1: "CƠ SỞ LÝ THUYẾT",
+    s1p: (prc, jpp) => `Cọc bê tông ly tâm ứng lực trước tính theo TCVN 7888:2014 (Phụ lục A, B, mục 6.6). Moment uốn cực hạn và quan hệ M–N tính theo cách của JIS A 5373 Phụ lục E và sổ tay COPITA.${prc ? " Cọc PRC (có thép thường không căng) bổ sung theo JP S-601-05 của Japan Pile." : ""}${jpp ? " Giá trị so sánh lấy theo catalog Japan Pile (JPP)." : ""} Ký hiệu và đơn vị: mm, MPa, kN, kNm; N dương là nén.`,
+    t11: "Đặc trưng tiết diện",
+    t12: "Ứng suất trước hữu hiệu (TCVN 7888, Phụ lục A)",
+    t12user: "Báo cáo dùng σ_{ce} theo hồ sơ (người dùng nhập) thay cho kết quả hao tổn; σ_{pe} suy ngược: σ_{pe} = σ_{ce}·A_{c}'/A_{p}. Các đại lượng hao tổn chỉ để tham khảo.",
+    t13: "Khả năng chịu tải dọc trục (TCVN 7888, Phụ lục B)",
+    alpha: "α = 4 với cọc PC, α = 3.5 với cọc PHC và NPH; R_{as} là khả năng chịu nén ngắn hạn; P_{max} là tải thi công lớn nhất (80 % R_{as}); T_{s} là lực kéo làm triệt tiêu nén trước.",
+    t14: "Khả năng chịu cắt",
+    t14p: "Theo công thức của Hiệp hội Bê tông Nhật Bản (ứng suất kéo chính không vượt σ_{t}):",
+    t14w: "t là chiều dày thành cọc; r_{o}, r_{i} là bán kính ngoài, trong; φ = 0.5; σ_{t} = k_{t}·σ_{cu} là cường độ chịu kéo dọc trục của bê tông.",
+    t15: "Moment kháng uốn nứt",
+    t15w: (kc) => `σ_{bt} = k_{bt}·σ_{cu} là cường độ chịu kéo khi uốn của bê tông${kc ? "; k_{cr} là hệ số điều chỉnh moment nứt" : ""}. Khi có lực dọc N, moment nứt thay đổi tuyến tính theo N (JIS A 5373 Phụ lục E, TCVN 7888 Bảng 5). Đường nứt chỉ có nghĩa trong đoạn nằm dưới đường cực hạn; phần N·Z_{e}/A_{e} không nhân k_{cr}.`,
+    t16: "Moment kháng uốn cực hạn và biểu đồ tương tác M–N",
+    t16mu: "Moment kháng uốn cực hạn M_{u} là moment của biểu đồ M–N tại N = 0 (nhân hệ số k_{Mu} nếu có).",
+    t17: "Kiểm tra nứt khi cẩu lắp, vận chuyển",
+    t17w: "L_{c} là chiều dài cọc; n_{l} là số lớp cọc chất chồng; γ là trọng lượng riêng bê tông; [K] là hệ số an toàn yêu cầu.",
+    t18: "Tiêu chí đánh giá",
+    critT: (cls) => [
+      `σ_{ce} không thấp hơn ứng suất hữu hiệu quy định của cọc loại ${cls} quá 5 % (TCVN 7888 Bảng 1).`,
+      "M_{cr} ≥ M_{cr,tc} (TCVN 7888 Bảng 1); khi đường kính không có trong bảng thì không kiểm tra.",
+      "M_{u} ≥ k·M_{cr,tc} (TCVN 7888 mục 6.6; k = 1.5 / 1.8 / 2.0 tùy loại cọc); ngoài bảng thì so với M_{cr} tính toán.",
+      "Q_{s} ≥ Q_{tc} (TCVN 7888 Bảng 1).",
+      "K_{i} = M_{cr}/M_{i} > [K] với ba trường hợp cẩu lắp, xếp cọc.",
+    ],
+    critJ: (name) => [
+      `Cọc tham chiếu ${name} trong catalog Japan Pile. Kết quả tính được so với giá trị catalog: σ_{ce}, M_{cr}, M_{u}${" "}và Q_{s} (JP-PHC) không thấp hơn giá trị catalog quá 5 % (sai khác do mô hình tính).`,
+      "R_{al} theo TCVN 7888 và N_{al} của catalog (JP: N_{al} = (σ_{ca} − σ_{ce})·A_{e}) khác định nghĩa, chỉ để tham khảo.",
+      "K_{i} = M_{cr}/M_{i} > [K] với ba trường hợp cẩu lắp, xếp cọc.",
+    ],
+    s2: "THÔNG SỐ ĐẦU VÀO",
+    s2p: "Thông số hình học, cốt thép và vật liệu dùng trong tính toán:",
+    s2coef: "Hệ số tính toán",
+    s2ref: (jpp) => jpp ? "Giá trị tham chiếu theo catalog Japan Pile (JPP), N = 0" : "Giá trị quy định theo TCVN 7888:2014",
+    s2user: "σ_{ce} theo hồ sơ",
+    s3: "KẾT QUẢ TÍNH TOÁN",
+    r31: "Đặc trưng tiết diện",
+    r32: "Ứng suất trước và hao tổn",
+    r33: "Khả năng chịu lực và kiểm tra",
+    r33head: ["TT", "Đại lượng", "Ký hiệu", "Đơn vị", "Giá trị", "Yêu cầu", "Tỷ số", "Đánh giá"],
+    r34: "Biểu đồ tương tác M–N",
+    crHead: ["Đại lượng", "Ký hiệu", "Giá trị"],
+    cr: ["Diện tích quy đổi", "Hệ số Z_{e}/A_{e}", "Đầu nứt phía kéo (N; M)", "Đầu nứt phía nén (N; M)"],
+    r35: "Cẩu lắp, vận chuyển",
+    r36: "So sánh với catalog Japan Pile",
+    cmpHead: ["Đại lượng", "Ký hiệu", "Đơn vị", "Tính toán", "Catalog JPP", "Tỷ số"],
+    cmp: { sce: "Ứng suất hữu hiệu", Ie: "Moment quán tính quy đổi", Ze: "Moment kháng uốn quy đổi", Mcr: "Moment nứt", Mu: "Moment cực hạn", Qs: "Lực cắt (JP-PHC: Q_{u})", Nal: "Nén dài hạn (định nghĩa khác)", Mal: "Moment cho phép dài / ngắn hạn", Qal: "Lực cắt cho phép dài / ngắn hạn", Qu: "Lực cắt cực hạn PRC (M/Qd = 1.0 / 1.5 / 2.0)", Qas: "Lực cắt ngắn hạn PRC (M/Qd = 1.0 / 1.5 / 2.0)" },
+    cmpNote: "Catalog: σ_{bt} = 7.5 MPa (JP-PHC), 6.5 MPa (phần PRC của JP-CPRC); Q_{u} của JP-PHC tương ứng σ_{t} = 5.5 MPa. Khi chọn cọc trong danh mục, ứng dụng điền các giá trị này cùng σ_{ce} của catalog và ε_{cu} = 0.003 (JP-PHC), 0.0035 (JP-CPRC, JP S-601-05 Bảng 1).",
+    s4: "KẾT LUẬN",
+    s4p: "Kết quả khả năng chịu tải theo vật liệu của cọc:",
+    none: "—",
+    req: { sce: (v) => `≥ 0.95 × ${v}`, ge: (v) => `≥ ${v}`, gt: (v) => `> ${v}` },
+  },
+  en: {
+    s1: "THEORETICAL BASIS",
+    s1p: (prc, jpp) => `Spun prestressed concrete piles are calculated to TCVN 7888:2014 (Annexes A, B, clause 6.6). The ultimate moment and the M–N relation follow JIS A 5373 Annex E and the COPITA manual.${prc ? " PRC piles (with non-prestressed deformed bars) follow JP S-601-05 of Japan Pile." : ""}${jpp ? " Reference values are taken from the Japan Pile (JPP) catalogue." : ""} Units: mm, MPa, kN, kNm; positive N is compression.`,
+    t11: "Section properties",
+    t12: "Effective prestress (TCVN 7888, Annex A)",
+    t12user: "The report uses the effective prestress σ_{ce} entered by the user instead of the loss calculation; σ_{pe} is back-calculated: σ_{pe} = σ_{ce}·A_{c}'/A_{p}. Losses are shown for reference only.",
+    t13: "Axial load-bearing capacity (TCVN 7888, Annex B)",
+    alpha: "α = 4 for PC piles, α = 3.5 for PHC and NPH piles; R_{as} is the short-term compressive capacity; P_{max} is the maximum construction load (80 % of R_{as}); T_{s} is the tension cancelling the prestress.",
+    t14: "Shear capacity",
+    t14p: "Japan Concrete Institute formula (principal tensile stress not exceeding σ_{t}):",
+    t14w: "t is the wall thickness; r_{o}, r_{i} are the outer and inner radii; φ = 0.5; σ_{t} = k_{t}·σ_{cu} is the axial tensile strength of concrete.",
+    t15: "Cracking moment",
+    t15w: (kc) => `σ_{bt} = k_{bt}·σ_{cu} is the flexural tensile strength of concrete${kc ? "; k_{cr} is the adjustment factor for the cracking moment" : ""}. Under axial force N the cracking moment varies linearly with N (JIS A 5373 Annex E, TCVN 7888 Table 5). The cracking line applies only below the ultimate curve; the term N·Z_{e}/A_{e} is not multiplied by k_{cr}.`,
+    t16: "Ultimate moment and M–N interaction diagram",
+    t16mu: "The ultimate moment M_{u} is the moment of the M–N diagram at N = 0 (multiplied by k_{Mu} if any).",
+    t17: "Cracking check during lifting and transportation",
+    t17w: "L_{c} is the pile length; n_{l} is the number of stacked layers; γ is the unit weight of concrete; [K] is the required safety factor.",
+    t18: "Assessment criteria",
+    critT: (cls) => [
+      `σ_{ce} not more than 5 % below the specified effective prestress of class ${cls} (TCVN 7888 Table 1).`,
+      "M_{cr} ≥ M_{cr,tc} (TCVN 7888 Table 1); not checked for diameters outside the table.",
+      "M_{u} ≥ k·M_{cr,tc} (TCVN 7888 clause 6.6; k = 1.5 / 1.8 / 2.0 by class); outside the table the calculated M_{cr} is used.",
+      "Q_{s} ≥ Q_{tc} (TCVN 7888 Table 1).",
+      "K_{i} = M_{cr}/M_{i} > [K] for the three lifting and stacking cases.",
+    ],
+    critJ: (name) => [
+      `Reference pile ${name} of the Japan Pile catalogue. Calculated σ_{ce}, M_{cr}, M_{u} and Q_{s} (JP-PHC) shall not be more than 5 % below the catalogue values (modelling differences).`,
+      "R_{al} of TCVN 7888 and the catalogue N_{al} (JP: N_{al} = (σ_{ca} − σ_{ce})·A_{e}) are defined differently; shown for reference only.",
+      "K_{i} = M_{cr}/M_{i} > [K] for the three lifting and stacking cases.",
+    ],
+    s2: "INPUT DATA",
+    s2p: "Geometry, reinforcement and material properties used in the calculation:",
+    s2coef: "Calculation factors",
+    s2ref: (jpp) => jpp ? "Reference values from the Japan Pile (JPP) catalogue, N = 0" : "Specified values according to TCVN 7888:2014",
+    s2user: "Effective prestress per project data",
+    s3: "CALCULATION RESULTS",
+    r31: "Section properties",
+    r32: "Prestress and losses",
+    r33: "Capacities and checks",
+    r33head: ["No.", "Quantity", "Symbol", "Unit", "Value", "Requirement", "Ratio", "Assessment"],
+    r34: "M–N interaction diagram",
+    crHead: ["Quantity", "Symbol", "Value"],
+    cr: ["Transformed area", "Ratio Z_{e}/A_{e}", "Cracking end, tension side (N; M)", "Cracking end, compression side (N; M)"],
+    r35: "Lifting and transportation",
+    r36: "Comparison with the Japan Pile catalogue",
+    cmpHead: ["Quantity", "Symbol", "Unit", "Calculated", "JPP catalogue", "Ratio"],
+    cmp: { sce: "Effective prestress", Ie: "Transformed moment of inertia", Ze: "Transformed section modulus", Mcr: "Cracking moment", Mu: "Ultimate moment", Qs: "Shear (JP-PHC: Q_{u})", Nal: "Long-term axial (other definition)", Mal: "Allowable moment long / short term", Qal: "Allowable shear long / short term", Qu: "PRC ultimate shear (M/Qd = 1.0 / 1.5 / 2.0)", Qas: "PRC short-term shear (M/Qd = 1.0 / 1.5 / 2.0)" },
+    cmpNote: "Catalogue: σ_{bt} = 7.5 MPa (JP-PHC), 6.5 MPa (PRC part of JP-CPRC); Q_{u} of JP-PHC corresponds to σ_{t} = 5.5 MPa. Selecting a catalogue pile fills these values together with the catalogue σ_{ce} and ε_{cu} = 0.003 (JP-PHC), 0.0035 (JP-CPRC, JP S-601-05 Table 1).",
+    s4: "CONCLUSION",
+    s4p: "Load-bearing capacity of the pile governed by material:",
+    none: "—",
+    req: { sce: (v) => `≥ 0.95 × ${v}`, ge: (v) => `≥ ${v}`, gt: (v) => `> ${v}` },
+  },
+};
 
-  B.push({ t: "title", lines: [L.title1, L.title2] });
-  const inf = [];
-  for (const k of ["company", "project", "pile", "author", "checker", "date"]) if (info[k]) inf.push([L.info[k], info[k]]);
-  if (inf.length) B.push({ t: "info", rows: inf });
+const rowCells = (r, row, lang, no) => [String(no), row[lang], row.sym, unitText(row.unit, lang), fmt(getVal(r, row.key), row.dec)];
+const HEAD5 = [12, 88, 22, 22, 31];
 
-  // 1 ------------------------------------------------------------------
-  B.push({ t: "h1", s: `1. ${L.s1}` });
-  B.push({ t: "p", s: L.s1p });
-  B.push({ t: "fig", fig: sectionFigure(r, lang), caption: L.figSec, width: 105 });
-  const rows = [];
-  const letters = ["A", "B", "C"];
-  GROUPS.slice(0, 3).forEach((g, gi) => {
-    rows.push({ group: true, cells: [letters[gi], g[lang]] });
-    g.rows.forEach((row, i) => rows.push({ cells: [String(i + 1), row[lang], row.sym, unitText(row.unit, lang), f(getVal(r, row.key), row.dec)] }));
-  });
-  B.push({ t: "table", cols: [12, 88, 22, 22, 31], align: ["c", "l", "c", "c", "r"], head: L.th, rows });
-  B.push({ t: "note", s: L.srcNote });
-
-  // 2 ------------------------------------------------------------------
-  B.push({ t: "h1", s: `2. ${L.s2}` });
-  B.push({ t: "h2", s: `2.1. ${L.s21}` });
-  B.push({ t: "p", s: L.s21p });
-  B.push({ t: "p", s: `– ${L.longTerm}` });
-  const kRa = Number(p.kRa) !== 1 ? ` × ${p.kRa}` : "";
-  B.push({ t: "eq", lines: [
-    `R_{al} = (\\f{σ_{cu}}{α} − \\f{σ_{ce}}{4})·A_{o}${kRa ? "·k_{Ra}" : ""}`,
-    `= (\\f{${f(r.fcu, 1)}}{${r.alpha}} − \\f{${f(r.sce, 2)}}{4}) × ${f(r.Ao, 0)} × 10^{-3}${kRa} = **${f(r.Ral, 1)} kN**`,
-  ] });
-  B.push({ t: "p", s: `– ${L.shortTerm}` });
-  B.push({ t: "eq", lines: [`R_{as} = 2R_{al} = 2 × ${f(r.Ral, 1)} = **${f(r.Ras, 1)} kN**`] });
-  B.push({ t: "p", s: L.where });
-  B.push({ t: "li", s: L.alpha(r.alpha, f(r.fcu, 0)) });
-  B.push({ t: "li", s: L.Ao + (kRa ? " " + L.kRa(p.kRa) : "") });
-  B.push({ t: "p", s: L.pmax });
-  B.push({ t: "eq", lines: [`P_{max} ≤ 0.8R_{as} = 0.8 × ${f(r.Ras, 1)} = **${f(r.Pmax, 1)} kN**`] });
-  B.push({ t: "h2", s: `2.2. ${L.s22}` });
-  B.push({ t: "p", s: L.s22p });
-  B.push({ t: "eq", lines: [`T_{s} = σ_{ce}·A_{c} = ${f(r.sce, 2)} × ${f(r.Ac, 0)} × 10^{-3} = **${f(r.Ts, 1)} kN**`] });
-
-  // 3 ------------------------------------------------------------------
-  B.push({ t: "h1", s: `3. ${L.s3}` });
-  B.push({ t: "p", s: L.s3p });
-  B.push({ t: "eq", lines: [`Q_{s} = \\f{2tI}{S_{o}}·\\f{1}{2}·√((σ_{ce} + 2φσ_{t})^{2} − σ_{ce}^{2})`] });
-  B.push({ t: "p", s: L.where });
-  B.push({ t: "li", s: L.I });
-  B.push({ t: "eq", lines: [`I = \\f{π}{4}(r_{o}^{4} − r_{i}^{4}) = \\f{π}{4}(${f(r.ro, 1)}^{4} − ${f(r.ri, 1)}^{4}) = ${E(r.I)} mm^{4}`] });
-  B.push({ t: "li", s: L.So });
-  B.push({ t: "eq", lines: [`S_{o} = \\f{2}{3}(r_{o}^{3} − r_{i}^{3}) = \\f{2}{3}(${f(r.ro, 1)}^{3} − ${f(r.ri, 1)}^{3}) = ${E(r.So)} mm^{3}`] });
-  B.push({ t: "li", s: L.rr });
-  B.push({ t: "eq", lines: [
-    `Q_{s} = \\f{2 × ${f(r.t, 0)} × ${E(r.I)}}{${E(r.So)}} × \\f{1}{2} × √((${f(r.sce, 2)} + 2 × 0.5 × ${f(r.st, 2)})^{2} − ${f(r.sce, 2)}^{2}) × 10^{-3}`,
-    `= **${f(r.Qs, 1)} kN**`,
-  ] });
-  if (r.checks.Qs) {
-    B.push({ t: "p", s: `${lang === "en" ? "Specified shear force" : "Lực cắt quy định theo TCVN 7888"}: Q_{tc} = ${f(r.std.Q, 1)} kN; Q_{s}/Q_{tc} = ${f(r.checks.Qs.ratio, 2)} — **${r.checks.Qs.ok ? L.ok : L.nok}**.` });
-  }
-
-  // 4 ------------------------------------------------------------------
-  B.push({ t: "h1", s: `4. ${L.s4}` });
-  B.push({ t: "h2", s: `4.1. ${L.s41}` });
-  B.push({ t: "p", s: L.s41p });
-  B.push({ t: "eq", lines: [`σ_{pt} = \\f{σ_{pi}(1 − k/2)}{1 + n(A_{p}/A_{c})}`] });
-  B.push({ t: "p", s: L.where });
-  B.push({ t: "li", s: L.spi });
-  B.push({ t: "eq", lines: [`σ_{pi} = min(0.8σ_{py}; ${p.kpi}σ_{pu}) = min(${f(0.8 * r.fpy, 1)}; ${f(p.kpi * r.fpu, 1)}) = ${f(r.spi, 1)} MPa`] });
-  B.push({ t: "li", s: L.nn });
-  B.push({ t: "eq", lines: [
-    `n = \\f{${f(r.Ep, 0)}}{${f(r.Ec, 0)}} = ${f(r.n, 3)};   A_{p} = ${f(r.Ap, 1)} mm^{2};   A_{c} = ${f(r.Ac, 0)} mm^{2}`,
-    `σ_{pt} = \\f{${f(r.spi, 1)} × (1 − ${r.k}/2)}{1 + ${f(r.n, 3)} × ${f(r.Ap, 1)}/${f(r.Ac, 0)}} = **${f(r.spt, 1)} MPa**`,
-  ] });
-  B.push({ t: "h2", s: `4.2. ${L.s42}` });
-  B.push({ t: "p", s: L.s42p });
-  B.push({ t: "p", s: L.a });
-  B.push({ t: "eq", lines: [`Δσ_{r} = 0.5kσ_{pt} = 0.5 × ${r.k} × ${f(r.spt, 1)} = ${f(r.dsr, 2)} MPa`] });
-  B.push({ t: "p", s: L.b });
-  B.push({ t: "eq", lines: [`Δσ_{pψ} = \\f{nψσ_{cpt} + E_{p}ε_{s}}{1 + n(σ_{cpt}/σ_{pt})(1 + ψ/2)}`] });
-  B.push({ t: "li", s: L.scpt });
-  B.push({ t: "eq", lines: [
-    `σ_{cpt} = σ_{pt}·A_{p}/A_{c} = ${f(r.spt, 1)} × ${f(r.Ap, 1)}/${f(r.Ac, 0)} = ${f(r.scpt, 2)} MPa`,
-    `Δσ_{pψ} = \\f{${f(r.n, 3)} × ${r.psi} × ${f(r.scpt, 2)} + ${f(r.Ep, 0)} × ${r.eps_s}}{1 + ${f(r.n, 3)} × (${f(r.scpt, 2)}/${f(r.spt, 1)}) × (1 + ${r.psi}/2)} = ${f(r.dspsi, 2)} MPa`,
-  ] });
-  B.push({ t: "p", s: L.c });
-  B.push({ t: "eq", lines: [`σ_{pe} = σ_{pt} − Δσ_{r} − Δσ_{pψ} = ${f(r.spt, 1)} − ${f(r.dsr, 2)} − ${f(r.dspsi, 2)} = ${f(r.spe, 1)} MPa`] });
-  B.push({ t: "p", s: L.d });
-  B.push({ t: "eq", lines: [`σ_{ce} = σ_{pe}\\f{A_{p}}{A_{c}} = ${f(r.spe, 1)} × \\f{${f(r.Ap, 1)}}{${f(r.Ac, 0)}} = **${f(r.sce, 2)} MPa**`] });
-  B.push({ t: "p", s: L.sceChk(pct(r.sceDev), f(r.std.sce, 0), r.cls, r.checks.sce.ok) });
-
-  B.push({ t: "h2", s: `4.3. ${L.s43}` });
-  B.push({ t: "p", s: L.s43p });
-  const kc = Number(p.kMcr) !== 1;
-  B.push({ t: "eq", lines: [`M_{cr} = ${kc ? "k_{cr}·" : ""}(σ_{bt} + σ_{ce})·Z_{e}`] });
-  B.push({ t: "p", s: L.where });
-  B.push({ t: "li", s: L.Ze });
-  B.push({ t: "eq", lines: [
-    `I_{e} = \\f{π}{64}(D_{o}^{4} − D_{i}^{4}) + \\f{n}{2}A_{p}\\f{D_{p}^{2}}{4} = ${E(r.Ie)} mm^{4};   Z_{e} = ${E(r.Ze)} mm^{3}`,
-  ] });
-  if (kc) B.push({ t: "li", s: L.kMcr(p.kMcr) });
-  B.push({ t: "eq", lines: [`M_{cr} = ${kc ? `${p.kMcr} × ` : ""}(${f(r.sbt, 2)} + ${f(r.sce, 2)}) × ${E(r.Ze)} × 10^{-6} = **${f(r.Mcr, 1)} kNm**`] });
-  if (r.checks.Mcr) B.push({ t: "p", s: L.mcrChk(f(r.Mcr, 1), f(r.std.Mcr, 1), r.cls, f(r.checks.Mcr.ratio, 2), r.checks.Mcr.ok) });
-  const cr = r.mn?.crack;
-  if (cr) {
-    B.push({ t: "p", s: L.s43n });
-    B.push({ t: "eq", lines: [
-      `M_{cr}(N) = M_{cr} + N·\\f{Z_{e}}{A_{e}};   A_{e} = A_{o} + (n − 1)A_{p} = ${f(cr.Ae, 0)} mm^{2};   Z_{e}/A_{e} = ${f(cr.slope * 1000, 1)} mm`,
-      `M_{cr}(N) = ${f(r.Mcr, 1)} + ${f(cr.slope, 5)}·N   (M: kNm; N: kN)`,
-    ] });
-    B.push({ t: "li", s: L.s43n2(f(cr.start.N, 0), f(cr.start.M, 1), f(cr.end.N, 0), f(cr.end.M, 1)) });
-  }
-
-  B.push({ t: "h2", s: `4.4. ${L.s44}` });
-  B.push({ t: "p", s: L.s44p1(f(r.ecu, 5), p.eps_pu) });
-  B.push({ t: "p", s: L.s44p2 });
-  B.push({ t: "eq", lines: [
-    `σ_{c} = E_{c}ε_{c} (ε_{c} ≤ σ_{cu}/E_{c});   σ_{c} = σ_{cu} = ${f(r.fcu, 1)} MPa (σ_{cu}/E_{c} < ε_{c} ≤ ε_{cu})`,
-    `σ_{p} = E_{p}ε_{p} (ε_{p} ≤ σ_{py}/E_{p});   σ_{p} = σ_{py} + (σ_{pu} − σ_{py})·\\f{ε_{p} − σ_{py}/E_{p}}{0.015 − σ_{py}/E_{p}} (ε_{p} ≤ 0.015);   σ_{p} = σ_{pu} (ε_{p} ≤ ε_{pu})`,
-    `σ_{py} = ${f(r.fpy, 0)} MPa;   σ_{pu} = ${f(r.fpu, 0)} MPa;   ε_{pi} = σ_{pe}/E_{p} + σ_{ce}/E_{c} − ε_{c}(y_{i}) = ${f(r.spe / r.Ep + r.sce / r.Ec, 5)} − ε_{c}(y_{i})`,
-    `N = ∫σ_{c}dA − ΣA_{pi}σ_{pi}/γ_{m};   M = ∫σ_{c}y dA − ΣA_{pi}σ_{pi}y_{i}/γ_{m}`,
-  ] });
-  B.push({ t: "p", s: L.where });
-  B.push({ t: "li", s: L.s44w(p.gms, r.ecuAuto) });
-  B.push({ t: "fig", fig: mnFigure(r, lang), caption: L.figMN, width: 165 });
-  B.push(...r5Tension(r,lang));
-  const mnRows = r.mn.points.map((pt, i) => ({
-    bold: Math.abs(pt.N) < 1e-9,
-    cells: [String(i + 1), f(pt.N, 1), f(pt.x, 1), f(pt.M, 1)],
-  }));
-  B.push({ t: "table", cols: [20, 50, 50, 50], align: ["c", "r", "r", "r"], head: L.mnHead, rows: mnRows, keep: true });
-  B.push({ t: "p", s: L.muChk(f(r.checks.Mu.ratio, 2), r.std.ratio, r.cls, r.checks.Mu.ok, r.checks.Mu.ref === "table", f(r.std.Mcr, 1)) });
-
-  // 5 ------------------------------------------------------------------
-  B.push({ t: "h1", s: `5. ${L.s5}` });
-  B.push({ t: "p", s: L.s5p(f(r.L, 2), r.layers, r.SF) });
-  B.push({ t: "eq", lines: [`q_{c} = ${f(r.Ao, 0)} × 10^{-6} × ${p.gamma} = ${f(r.qc, 3)} kN/m`] });
-  const trRows = ["M1", "M2", "M3"].map((k, i) => ({
-    cells: [L.tr[i], f(r[k], 1), f(r.checks[k].ratio, 2), r.checks[k].ok ? "OK" : L.trBad[i]],
-  }));
-  B.push({ t: "table", cols: [78, 24, 24, 49], align: ["l", "r", "r", "l"], head: L.trHead, rows: trRows });
-
-  // 6 ------------------------------------------------------------------
-  B.push({ t: "h1", s: `6. ${L.s6}`, minSpace: 85 });
-  B.push({ t: "p", s: L.s6p });
-  const note = (k) => (r.checks[k] ? (r.checks[k].ok ? L.ok : L.nok) : "");
-  const res = [
-    ["Ras", "R_{as}", "kN", r.Ras, ""],
-    ["Ral", "R_{al}", "kN", r.Ral, ""],
-    ["Pmax", "P_{max}", "kN", r.Pmax, ""],
-    ["Ts", "T_{s}", "kN", r.Ts, ""],
-    ["Qs", "Q_{s}", "kN", r.Qs, note("Qs")],
-    ["Mcr", "M_{cr}", "kNm", r.Mcr, note("Mcr")],
-    ["Mu", "M_{u}", "kNm", r.Mu, note("Mu")],
-  ].map((x, i) => ({ cells: [String(i + 1), L.res[i], x[1], x[2], f(x[3], 1), x[4]] }));
-  B.push({ t: "table", cols: [12, 70, 20, 16, 27, 30], align: ["c", "l", "c", "c", "r", "c"], head: L.resHead, rows: res, summary: true, keep: true });
-
-  // Phụ lục --------------------------------------------------------------
-  B.push({ t: "pagebreak" });
-  B.push({ t: "h1", s: L.app });
+/** Bảng tính chi tiết đầy đủ (hiển thị trên web, mục "Bảng tính chi tiết"). */
+export function detailTable(r, lang = "vi") {
+  const L = texts(lang), p = r.p, f = fmt;
   const ap = [];
   let no = 0;
-  for (const g of GROUPS) {
+  for (const g of groupsFor(r)) {
     ap.push({ group: true, cells: ["", g[lang]] });
     for (const row of g.rows) {
       no++;
@@ -355,8 +313,224 @@ export function buildReport(r, info, lang = "vi") {
   }
   ap.push({ group: true, cells: ["", L.coefs] });
   for (const c of COEFS) ap.push({ cells: ["", c[lang], "", c.unit, f(Number(p[c.key]), c.dec), ""] });
-  ap.push({ group: true, cells: ["", L.stds] });
-  for (const s of STD_ROWS) ap.push({ cells: ["", s[lang], s.sym, s.unit, f(getVal(r, s.key), s.dec), ""] });
-  B.push({ t: "table", cols: [10, 68, 20, 15, 26, 36], align: ["c", "l", "c", "c", "r", "l"], head: L.appHead, rows: ap, small: true });
+  ap.push({ group: true, cells: ["", N[lang === "en" ? "en" : "vi"].s2ref(r.std.src === "jpp")] });
+  for (const s of refRows(r, lang)) ap.push({ cells: ["", s[0], s[1], s[2], s[3], ""] });
+  return { t: "table", cols: [10, 68, 20, 15, 26, 36], align: ["c", "l", "c", "c", "r", "l"], head: L.appHead, rows: ap, small: true };
+}
+
+/** Giá trị tham chiếu: [tên, ký hiệu, đơn vị, giá trị đã định dạng]. */
+function refRows(r, lang) {
+  const f = fmt, en = lang === "en", s = r.std;
+  if (s.src === "jpp") {
+    const e = s.entry, pair = (a) => a.map((v) => f(v, 0)).join(" / ");
+    return [
+      [en ? "Catalogue pile" : "Cọc trong catalog", "", "", s.label],
+      [en ? "Effective prestress" : "Ứng suất hữu hiệu", "σ_{ce,JPP}", "MPa", f(s.sce, 1)],
+      [en ? "Cracking moment" : "Moment nứt", "M_{c,JPP}", "kNm", f(e.Mc, 1)],
+      [en ? "Ultimate moment" : "Moment cực hạn", "M_{u,JPP}", "kNm", f(e.Mu, 1)],
+      [en ? "Allowable moment long / short term" : "Moment cho phép dài / ngắn hạn", "M_{al} / M_{as}", "kNm", `${f(e.Mal, 1)} / ${f(e.Mas, 1)}`],
+      ...(e.s === "PHC"
+        ? [[en ? "Shear long / short / ultimate" : "Lực cắt dài / ngắn hạn / cực hạn", "Q_{al} / Q_{as} / Q_{u}", "kN", `${f(e.Qal, 0)} / ${f(e.Qas, 0)} / ${f(e.Qu, 0)}`]]
+        : [[en ? "Allowable shear, long term" : "Lực cắt cho phép dài hạn", "Q_{al}", "kN", f(e.Qal, 0)],
+           [en ? "Short-term shear, M/Qd = 1.0 / 1.5 / 2.0" : "Lực cắt ngắn hạn, M/Qd = 1.0 / 1.5 / 2.0", "Q_{as}", "kN", pair(e.Qas)],
+           [en ? "Ultimate shear, M/Qd = 1.0 / 1.5 / 2.0" : "Lực cắt cực hạn, M/Qd = 1.0 / 1.5 / 2.0", "Q_{u}", "kN", pair(e.Qu)]]),
+      [en ? "Long-term allowable axial force" : "Lực dọc cho phép dài hạn", "N_{al}", "kN", f(e.Nal, 0)],
+    ];
+  }
+  return STD_ROWS.map((x) => [x[lang], x.sym, x.unit, fmt(getVal(r, x.key), x.dec)]);
+}
+
+export function buildReport(r, info, lang = "vi") {
+  const L = texts(lang), M = N[lang === "en" ? "en" : "vi"];
+  const p = r.p, f = fmt, E = (v) => f(v, "e");
+  const jpp = r.std.src === "jpp", prc = !!r.prc;
+  const AC = prc ? "A_{c,r}" : "A_{c}";
+  const B = [];
+  let fig = 0, tab = 0;
+  const figCap = (s) => `${lang === "en" ? "Figure" : "Hình"} ${++fig}. ${s}`;
+  const tabTitle = (s) => ({ t: "p", s: `**${lang === "en" ? "Table" : "Bảng"} ${++tab}. ${s}**` });
+
+  B.push({ t: "title", lines: [L.title1, L.title2] });
+  const inf = [];
+  for (const k of ["company", "project", "pile", "author", "checker", "date"]) if (info[k]) inf.push([L.info[k], info[k]]);
+  if (inf.length) B.push({ t: "info", rows: inf });
+
+  // 1. Cơ sở lý thuyết ---------------------------------------------------
+  B.push({ t: "h1", s: `1. ${M.s1}` });
+  B.push({ t: "p", s: M.s1p(prc, jpp) });
+
+  B.push({ t: "h2", s: `1.1. ${M.t11}` });
+  B.push({ t: "eq", lines: [
+    `A_{o} = \\f{π}{4}(D_{o}^{2} − D_{i}^{2});   A_{p} = N_{1}·\\f{π·Ø_{pc}^{2}}{4}${prc ? ";   A_{r} = n_{r}·\\f{π·Ø_{r}^{2}}{4}" : ""}`,
+    `A_{c} = A_{o} − A_{p}${prc ? " − A_{r}" : ""};   n = \\f{E_{p}}{E_{c}}${prc ? ";   n_{r} = \\f{E_{r}}{E_{c}};   A_{c,r} = A_{c} + n_{r}A_{r}" : ""}`,
+    `I_{e} = \\f{π}{64}(D_{o}^{4} − D_{i}^{4}) + \\f{n}{2}A_{p}\\f{D_{p}^{2}}{4}${prc ? " + \\f{n_{r} − 1}{2}A_{r}\\f{D_{r}^{2}}{4}" : ""};   Z_{e} = \\f{2I_{e}}{D_{o}}`,
+  ] });
+  if (prc) B.push({ t: "note", s: L.prc(r.ns, f(r.ds, 1), f(r.Dr, 0), f(r.fry, 0)) });
+
+  B.push({ t: "h2", s: `1.2. ${M.t12}` });
+  B.push({ t: "eq", lines: [
+    `σ_{pi} = min(0.8σ_{py}; k_{pi}σ_{pu});   σ_{pt} = \\f{σ_{pi}(1 − k/2)}{1 + n·A_{p}/${AC}};   σ_{cpt} = σ_{pt}\\f{A_{p}}{${AC}}`,
+    `Δσ_{r} = 0.5kσ_{pt};   Δσ_{pψ} = \\f{nψσ_{cpt} + E_{p}ε_{s}}{1 + n(σ_{cpt}/σ_{pt})(1 + ψ/2)}`,
+    `σ_{pe} = σ_{pt} − Δσ_{r} − Δσ_{pψ};   σ_{ce} = σ_{pe}\\f{A_{p}}{${AC}}`,
+  ] });
+  B.push({ t: "li", s: L.spi.replace(/, xác định theo điều kiện:|, determined by:/, ";") + " " + L.nn });
+  if (r.sceUser) B.push({ t: "note", s: M.t12user.replace(/A_\{c\}'/g, AC) });
+
+  B.push({ t: "h2", s: `1.3. ${M.t13}` });
+  const kRa = Number(p.kRa) !== 1;
+  B.push({ t: "eq", lines: [
+    `R_{al} = (\\f{σ_{cu}}{α} − \\f{σ_{ce}}{4})·A_{o}${kRa ? "·k_{Ra}" : ""};   R_{as} = 2R_{al};   P_{max} = 0.8R_{as};   T_{s} = σ_{ce}·${AC}`,
+  ] });
+  B.push({ t: "li", s: M.alpha });
+
+  B.push({ t: "h2", s: `1.4. ${M.t14}` });
+  B.push({ t: "p", s: M.t14p });
+  B.push({ t: "eq", lines: [
+    `Q_{s} = \\f{2tI}{S_{o}}·\\f{1}{2}·√((σ_{ce} + 2φσ_{t})^{2} − σ_{ce}^{2});   I = \\f{π}{4}(r_{o}^{4} − r_{i}^{4});   S_{o} = \\f{2}{3}(r_{o}^{3} − r_{i}^{3})`,
+  ] });
+  B.push({ t: "li", s: M.t14w });
+
+  B.push({ t: "h2", s: `1.5. ${M.t15}` });
+  const kc = Number(p.kMcr) !== 1;
+  B.push({ t: "eq", lines: [
+    `M_{cr} = ${kc ? "k_{cr}·" : ""}(σ_{bt} + σ_{ce})·Z_{e};   M_{cr}(N) = M_{cr} + N·\\f{Z_{e}}{A_{e}};   A_{e} = A_{o} + (n − 1)A_{p}${prc ? " + (n_{r} − 1)A_{r}" : ""}`,
+  ] });
+  B.push({ t: "li", s: M.t15w(kc) });
+
+  B.push({ t: "h2", s: `1.6. ${M.t16}` });
+  B.push({ t: "p", s: L.s44p1(f(r.ecu, 5), p.eps_pu) + " " + L.s44p2 });
+  B.push({ t: "eq", lines: [
+    `σ_{c} = E_{c}ε_{c} (ε_{c} ≤ σ_{cu}/E_{c});   σ_{c} = σ_{cu} (σ_{cu}/E_{c} < ε_{c} ≤ ε_{cu})`,
+    `σ_{p} = E_{p}ε_{p} (ε_{p} ≤ σ_{py}/E_{p});   σ_{p} = σ_{py} + (σ_{pu} − σ_{py})·\\f{ε_{p} − σ_{py}/E_{p}}{0.015 − σ_{py}/E_{p}} (ε_{p} ≤ 0.015);   σ_{p} = σ_{pu} (ε_{p} ≤ ε_{pu})`,
+    `ε_{pi} = σ_{pe}/E_{p} + σ_{ce}/E_{c} − ε_{c}(y_{i})`,
+    ...(prc ? [`σ_{r} = E_{r}ε_{c}(y_{i}), |σ_{r}| ≤ σ_{ry}`] : []),
+    `N = ∫σ_{c}dA − ΣA_{pi}σ_{pi}/γ_{m}${prc ? " + ΣA_{ri}σ_{ri}" : ""};   M = ∫σ_{c}y dA − ΣA_{pi}σ_{pi}y_{i}/γ_{m}${prc ? " + ΣA_{ri}σ_{ri}y_{i}" : ""}`,
+  ] });
+  B.push({ t: "li", s: L.s44w(p.gms, r.ecuAuto) });
+  B.push({ t: "li", s: M.t16mu });
+
+  B.push({ t: "h2", s: `1.7. ${M.t17}` });
+  B.push({ t: "eq", lines: [
+    `q_{c} = A_{o}·γ;   M_{1} = \\f{q_{c}L_{c}^{2}}{8};   M_{2} = n_{l}·0.025q_{c}L_{c}^{2};   M_{3} = \\f{q_{c}L_{c}^{2}}{18};   K_{i} = \\f{M_{cr}}{M_{i}} > [K]`,
+  ] });
+  B.push({ t: "li", s: M.t17w });
+
+  B.push({ t: "h2", s: `1.8. ${M.t18}` });
+  for (const c of jpp ? M.critJ(r.std.label) : M.critT(r.cls)) B.push({ t: "li", s: c });
+
+  // 2. Thông số đầu vào --------------------------------------------------
+  B.push({ t: "pagebreak" });
+  B.push({ t: "h1", s: `2. ${M.s2}` });
+  B.push({ t: "p", s: M.s2p });
+  B.push({ t: "fig", fig: sectionFigure(r, lang), caption: figCap(L.figSec.replace(/^(Hình|Figure) 1\. /, "")), width: 100 });
+  const groups = groupsFor(r);
+  const inputs = groups.slice(0, prc ? 4 : 3);
+  const letters = "ABCDEFG";
+  const inRows = [];
+  inputs.forEach((g, gi) => {
+    inRows.push({ group: true, cells: [letters[gi], g[lang]] });
+    g.rows.forEach((row, i) => inRows.push({ cells: rowCells(r, row, lang, i + 1) }));
+  });
+  B.push(tabTitle(lang === "en" ? "Pile geometry and materials" : "Cấu tạo và vật liệu cọc"));
+  B.push({ t: "table", cols: HEAD5, align: ["c", "l", "c", "c", "r"], head: L.th, rows: inRows });
+  if (r.src && Object.values(r.src).includes("table") && !jpp) B.push({ t: "note", s: L.srcNote });
+  const coefRows = COEFS.map((c, i) => ({ cells: [String(i + 1), c[lang], "", c.unit, fmt(Number(p[c.key]), c.dec)] }));
+  if (r.sceUser) coefRows.push({ cells: [String(coefRows.length + 1), M.s2user, "σ_{ce}", "MPa", f(r.sce, 2)] });
+  B.push(tabTitle(M.s2coef));
+  B.push({ t: "table", cols: HEAD5, align: ["c", "l", "c", "c", "r"], head: L.th, rows: coefRows, small: true });
+  B.push(tabTitle(M.s2ref(jpp)));
+  B.push({ t: "table", cols: [12, 88, 22, 22, 31], align: ["c", "l", "c", "c", "r"], head: L.th,
+    rows: refRows(r, lang).map((x, i) => ({ cells: [String(i + 1), ...x] })), small: true });
+
+  // 3. Kết quả -----------------------------------------------------------
+  B.push({ t: "pagebreak" });
+  B.push({ t: "h1", s: `3. ${M.s3}` });
+  const byTitle = (vi) => groups.find((g) => g.vi === vi);
+  const groupTable = (g) => ({ t: "table", cols: HEAD5, align: ["c", "l", "c", "c", "r"], head: L.th,
+    rows: g.rows.map((row, i) => ({ cells: rowCells(r, row, lang, i + 1) })) });
+  B.push({ t: "h2", s: `3.1. ${M.r31}` });
+  B.push(groupTable(byTitle("Các thông số hình học cọc")));
+  B.push({ t: "h2", s: `3.2. ${M.r32}` });
+  B.push(groupTable(byTitle("Ứng suất căng")));
+  if (r.sceUser) B.push({ t: "note", s: M.t12user.replace(/A_\{c\}'/g, AC) });
+
+  B.push({ t: "h2", s: `3.3. ${M.r33}` });
+  const ch = r.checks, s = r.std, ok = (c) => (c ? (c.ok ? L.ok : L.nok) : M.none);
+  const ratio = (c, d = 2) => (c ? f(c.ratio, d) : M.none);
+  const muReq = jpp ? M.req.sce(f(s.Mu, 1)) : ch.Mu.ref === "table" ? `≥ ${s.ratio} × ${f(s.Mcr, 1)}` : `≥ ${s.ratio} × M_{cr}`;
+  const capRows = [
+    [L.res[1], "R_{al}", "kN", f(r.Ral, 1), jpp ? `N_{al} = ${f(s.Nal, 0)}` : M.none, jpp ? f(r.Ral / s.Nal, 2) : M.none, M.none],
+    [L.res[0], "R_{as}", "kN", f(r.Ras, 1), M.none, M.none, M.none],
+    [L.res[2], "P_{max}", "kN", f(r.Pmax, 1), M.none, M.none, M.none],
+    [L.res[3], "T_{s}", "kN", f(r.Ts, 1), M.none, M.none, M.none],
+    [lang === "en" ? "Effective prestress" : "Ứng suất hữu hiệu", "σ_{ce}", "MPa", f(r.sce, 2), M.req.sce(f(s.sce, 1)), pct(ch.sce.ratio), ok(ch.sce)],
+    [L.res[4], "Q_{s}", "kN", f(r.Qs, 1), s.Q == null ? M.none : jpp ? M.req.sce(f(s.Q, 0)) : M.req.ge(f(s.Q, 1)), ratio(ch.Qs), ok(ch.Qs)],
+    [L.res[5], "M_{cr}", "kNm", f(r.Mcr, 1), s.Mcr == null ? M.none : jpp ? M.req.sce(f(s.Mcr, 1)) : M.req.ge(f(s.Mcr, 1)), ratio(ch.Mcr), ok(ch.Mcr)],
+    [L.res[6], "M_{u}", "kNm", f(r.Mu, 1), muReq, ratio(ch.Mu), ok(ch.Mu)],
+  ];
+  B.push({ t: "table", cols: [9, 50, 16, 13, 20, 30, 16, 26], align: ["c", "l", "c", "c", "r", "c", "r", "c"], head: M.r33head,
+    rows: capRows.map((x, i) => ({ cells: [String(i + 1), ...x] })), small: true });
+
+  B.push({ t: "h2", s: `3.4. ${M.r34}` });
+  B.push({ t: "fig", fig: mnFigure(r, lang), caption: figCap(L.figMN.replace(/^(Hình|Figure) 2\. /, "")), width: 165 });
+  const cr = r.mn?.crack;
+  if (cr) B.push({ t: "table", cols: [80, 30, 60], align: ["l", "c", "r"], head: M.crHead, rows: [
+    [M.cr[0], "A_{e}", `${f(cr.Ae, 0)} mm²`],
+    [M.cr[1], "Z_{e}/A_{e}", `${f(cr.slope * 1000, 1)} mm`],
+    [M.cr[2], "", `${f(cr.start.N, 0)} kN; ${f(cr.start.M, 1)} kNm`],
+    [M.cr[3], "", `${f(cr.end.N, 0)} kN; ${f(cr.end.M, 1)} kNm`],
+  ].map((cells) => ({ cells })), small: true });
+  const tension = r5Tension(r, lang);
+  B.push(...tension.filter((b) => b.t !== "fig"));
+  const mnRows = r.mn.points.map((pt, i) => ({
+    bold: Math.abs(pt.N) < 1e-9,
+    cells: [String(i + 1), f(pt.N, 1), f(pt.x, 1), f(pt.M, 1)],
+  }));
+  B.push(tabTitle(lang === "en" ? "Coordinates of the ultimate M–N curve" : "Tọa độ đường M–N cực hạn"));
+  B.push({ t: "table", cols: [20, 50, 50, 50], align: ["c", "r", "r", "r"], head: L.mnHead, rows: mnRows, keep: true, small: true });
+  const tfig = tension.find((b) => b.t === "fig");
+  if (tfig) B.push({ ...tfig, caption: figCap(tfig.caption) });
+
+  B.push({ t: "h2", s: `3.5. ${M.r35}` });
+  B.push({ t: "p", s: L.s5p(f(r.L, 2), r.layers, r.SF).replace(/:$/, ` = ${f(r.qc, 3)} kN/m.`) });
+  const trRows = ["M1", "M2", "M3"].map((k, i) => ({
+    cells: [L.tr[i], f(r[k], 1), f(r.checks[k].ratio, 2), r.checks[k].ok ? "OK" : L.trBad[i]],
+  }));
+  B.push({ t: "table", cols: [78, 24, 24, 49], align: ["l", "r", "r", "l"], head: L.trHead, rows: trRows });
+
+  if (jpp) {
+    const e = s.entry;
+    B.push({ t: "h2", s: `3.6. ${M.r36}` });
+    B.push({ t: "p", s: `**${s.label}**` });
+    const c = M.cmp, q = (a, b, d = 1) => [f(a, d), f(b, d), b ? f(a / b, 3) : M.none];
+    const rows = [
+      [c.sce, "σ_{ce}", "MPa", ...q(r.sce, s.sce, 2)],
+      [c.Ie, "I_{e}", "mm⁴", E(r.Ie), E(e.Ie), f(r.Ie / e.Ie, 3)],
+      [c.Ze, "Z_{e}", "mm³", E(r.Ze), E(e.Ze), f(r.Ze / e.Ze, 3)],
+      [c.Mcr, "M_{cr} / M_{c}", "kNm", ...q(r.Mcr, e.Mc)],
+      [c.Mu, "M_{u}", "kNm", ...q(r.Mu, e.Mu)],
+      ...(e.s === "PHC" ? [[c.Qs, "Q_{s} / Q_{u}", "kN", ...q(r.Qs, e.Qu)]] : []),
+      [c.Nal, "R_{al} / N_{al}", "kN", ...q(r.Ral, e.Nal, 0)],
+    ];
+    B.push({ t: "table", cols: [62, 26, 14, 26, 26, 20], align: ["l", "c", "c", "r", "r", "r"], head: M.cmpHead, rows: rows.map((cells) => ({ cells })), small: true });
+    B.push({ t: "note", s: M.cmpNote });
+  }
+
+  // 4. Kết luận ----------------------------------------------------------
+  B.push({ t: "h1", s: `4. ${M.s4}`, minSpace: 85 });
+  B.push({ t: "p", s: M.s4p });
+  const note = (k) => (r.checks[k] ? (r.checks[k].ok ? L.ok : L.nok) : "");
+  const res = [
+    ["R_{as}", "kN", r.Ras, ""],
+    ["R_{al}", "kN", r.Ral, ""],
+    ["P_{max}", "kN", r.Pmax, ""],
+    ["T_{s}", "kN", r.Ts, ""],
+    ["Q_{s}", "kN", r.Qs, note("Qs")],
+    ["M_{cr}", "kNm", r.Mcr, note("Mcr")],
+    ["M_{u}", "kNm", r.Mu, note("Mu")],
+  ].map((x, i) => ({ cells: [String(i + 1), L.res[i], x[0], x[1], f(x[2], 1), x[3]] }));
+  B.push({ t: "table", cols: [12, 70, 20, 16, 27, 30], align: ["c", "l", "c", "c", "r", "c"], head: L.resHead, rows: res, summary: true, keep: true });
+  const bad = ["M1", "M2", "M3"].filter((k) => !r.checks[k].ok);
+  if (bad.length) B.push({ t: "note", s: (lang === "en" ? "Lifting/stacking not satisfied: " : "Cẩu lắp/xếp cọc không đảm bảo: ") + bad.map((k) => `${k} (K = ${f(r.checks[k].ratio, 2)} < ${r.SF})`).join(", ") + "." });
   return B;
 }

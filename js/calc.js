@@ -8,9 +8,12 @@
 import { DP, SECTION, MCR_STD, Q_STD, SCE_STD, MU_RATIO, lookup } from "./data.js";
 
 import { cylinder, jis } from "./materials.js";
+import { jppEntry, jppLabel, jppClass } from "./jpp.js";
 
 export const DEFAULTS = {
   r5N: 0, r5M: 0, customPile: "",
+  jpp: "",           // Cọc tham khảo trong danh mục Japan Pile (js/jpp.js); trống: theo bảng TCVN 7888
+  sce_in: null,      // σce theo hồ sơ (MPa) — để trống: tính theo hao tổn Phụ lục A TCVN 7888
   cls: "A",          // Loại cọc (cấp tải) A / AB / B / C
   Do: 400,           // Đường kính ngoài (mm)
   t: null,           // Chiều dày thành (mm) — để trống: lấy theo bảng tra
@@ -87,13 +90,19 @@ export function geometry(input) {
 
 export function calculate(input) {
   const { p, errors, cls, Do, t, Di, d, Dp, N1, dpc, src } = geometry(input);
-  const std = {
+  const jpp = jppEntry(p.jpp);
+  const std = jpp ? {
+    src: "jpp", entry: jpp, label: jppLabel(jpp),
+    sce: jpp.sceCalc ?? jpp.sce, ratio: null, Mcr: jpp.Mc, Mu: jpp.Mu,
+    Q: jpp.s === "PHC" ? jpp.Qu : null, Nal: jpp.Nal,
+  } : {
+    src: "tcvn",
     sce: SCE_STD[cls],
     ratio: MU_RATIO[cls],
     Mcr: lookup(MCR_STD, cls, Do),
     Q: lookup(Q_STD, cls, Do),
   };
-  std.Mu = std.Mcr === null ? null : std.ratio * std.Mcr;
+  if (!jpp) std.Mu = std.Mcr === null ? null : std.ratio * std.Mcr;
 
   // ---------------------------------------------------------------- vật liệu
   const fcu = num(p.fcu);
@@ -115,19 +124,29 @@ export function calculate(input) {
   const ro = Do / 2, ri = Di / 2, r = d / 2, rp = Dp / 2;
   const Ao = (Math.PI / 4) * (Do ** 2 - Di ** 2);
   const Ap = N1 * (Math.PI / 4) * dpc ** 2;
-  const Ac = Ao - Ap;
-  const n = Ep / Ec;
-  const Ie = (Math.PI / 64) * (Do ** 4 - Di ** 4) + (n / 2) * Ap * rp ** 2;
+  // PRC (JP S-601-05, mục 2.(1)): một vòng thép thường không căng, dùng chung ô nhập với tab 5574.
+  const ns = isNum(p.ns) ? num(p.ns) : 0, ds = isNum(p.ds) ? num(p.ds) : 16;
+  const Dr = isNum(p.Ds) ? num(p.Ds) : Dp, rr = Dr / 2;
+  const fry = [300, 345, 400].includes(num(p.grade)) ? num(p.grade) : 400, Er = 200000; // CB300-V, SD345, CB400-V
+  const Ar = ns > 0 ? ns * (Math.PI / 4) * ds ** 2 : 0;
+  if (ns && !(Number.isInteger(ns) && ns >= 2 && ns <= 300 && ds > 0 && Dr - ds > Di && Dr + ds < Do))
+    errors.push("Kiểm tra thép thường PRC: số thanh nguyên ≥ 2, đường kính và vòng thép nằm trong thành cọc.");
+  const Ac = Ao - Ap - Ar;
+  const n = Ep / Ec, nr = Er / Ec;
+  const Acr = Ac + nr * Ar; // tiết diện bê tông quy đổi kể thép thường, chịu lực nén trước (Ace − n·Ap)
+  const Ie = (Math.PI / 64) * (Do ** 4 - Di ** 4) + (n / 2) * Ap * rp ** 2 + ((nr - 1) / 2) * Ar * rr ** 2;
   const Ze = (2 * Ie) / Do;
 
   // ---------------------------------------------------------------- ứng suất căng
   const spi = Math.min(0.8 * fpy, num(p.kpi) * fpu);
-  const spt = (spi * (1 - k / 2)) / (1 + (n * Ap) / Ac);
-  const scpt = (spt * Ap) / Ac;
+  const spt = (spi * (1 - k / 2)) / (1 + (n * Ap) / Acr);
+  const scpt = (spt * Ap) / Acr;
   const dsr = 0.5 * k * spt;
   const dspsi = (n * psi * scpt + Ep * eps_s) / (1 + ((n * scpt) / spt) * (1 + 0.5 * psi));
-  const spe = spt - dsr - dspsi;
-  const sce = (spe * Ap) / Ac;
+  // σce theo hồ sơ (ví dụ catalog JPP) thay cho kết quả hao tổn; σpe suy ngược từ σce.
+  const sceUser = isNum(p.sce_in) && num(p.sce_in) > 0;
+  const spe = sceUser ? (num(p.sce_in) * Acr) / Ap : spt - dsr - dspsi;
+  const sce = sceUser ? num(p.sce_in) : (spe * Ap) / Acr;
   const sceDev = (sce - std.sce) / std.sce;
 
   // ---------------------------------------------------------------- uốn
@@ -139,7 +158,7 @@ export function calculate(input) {
   const Ras = 2 * Ral;
   const Pmax = 0.8 * Ras;
   const RalR5 = Ral * num(p.kRa); // K48 riêng của bảng tính, ngoài Phụ lục B
-  const Ts = (sce * Ac) / 1000;
+  const Ts = (sce * Acr) / 1000;
 
   // ---------------------------------------------------------------- cắt
   const I = (Math.PI / 4) * (ro ** 4 - ri ** 4);
@@ -148,10 +167,12 @@ export function calculate(input) {
   const Qs = ((2 * t * I) / So) * 0.5 * Math.sqrt((sce + 2 * phi * st) ** 2 - sce ** 2) / 1000;
 
   const base = {
-    p, cls, Do, t, Di, d, Dp, N1, dpc, src,
+    p, cls: jpp ? jppClass(jpp) : cls, Do, t, Di, d, Dp, N1, dpc, src,
     fcu, sbt, st, Ec, EcAuto, eps_s, psi, fpu, fpy, Ep, k,
     ro, ri, r, rp, Ao, Ap, Ac, n, Ie, Ze,
-    spi, spt, scpt, dsr, dspsi, spe, sce, sceDev,
+    ns, ds, Dr, rr, fry, Er, Ar, nr, Acr, prc: Ar > 0,
+    passive: Array.from({ length: Ar > 0 ? ns : 0 }, (_, i) => ({ angle: (2 * i + 1) * Math.PI / ns })),
+    spi, spt, scpt, dsr, dspsi, spe, sce, sceDev, sceUser,
     Mcr, pileType, alpha, Ral, Ras, Pmax, RalR5, Ts, I, So, phi, Qs, std,
     ecu: isNum(p.eps_cu) ? num(p.eps_cu) : epsCuAuto(fcu), ecuAuto: !isNum(p.eps_cu),
   };
@@ -187,14 +208,17 @@ export function calculate(input) {
   const M2 = layers * 0.025 * qc * L ** 2;
   const M3 = (qc * L ** 2) / 18;
 
+  // Với cọc JPP: so với giá trị catalog, cho phép thấp hơn tới 5 % (sai khác mô hình), như σce.
+  const jppOk = (x) => x >= 0.95;
   const checks = {
     sce: { ratio: sceDev, ok: !(sceDev < -0.05) },
-    Mcr: std.Mcr === null ? null : { ratio: Mcr / std.Mcr, ok: Mcr / std.Mcr >= 1 },
+    Mcr: std.Mcr === null ? null : { ratio: Mcr / std.Mcr, ok: jpp ? jppOk(Mcr / std.Mcr) : Mcr / std.Mcr >= 1 },
     // TCVN 7888 §6.6 và JIS A 5373 E.1: Mu ≥ k·Mcr của Bảng 1. Ngoài bảng mới dùng Mcr tính toán.
-    Mu: std.Mcr === null
+    Mu: jpp ? { ratio: Mu / std.Mu, ok: jppOk(Mu / std.Mu), ref: "jpp" }
+      : std.Mcr === null
       ? { ratio: Mu / Mcr, ok: Mu / Mcr >= std.ratio, ref: "calc" }
       : { ratio: Mu / std.Mcr, ok: Mu / std.Mcr >= std.ratio, ref: "table" },
-    Qs: std.Q === null ? null : { ratio: Qs / std.Q, ok: Qs / std.Q >= 1 },
+    Qs: std.Q === null ? null : { ratio: Qs / std.Q, ok: jpp ? jppOk(Qs / std.Q) : Qs / std.Q >= 1 },
     M1: { ratio: Mcr / M1, ok: Mcr / M1 > SF },
     M2: { ratio: Mcr / M2, ok: Mcr / M2 > SF },
     M3: { ratio: Mcr / M3, ok: Mcr / M3 > SF },
@@ -243,7 +267,12 @@ function mnModel(s, p) {
   };
   const conc = (e) => (e <= 0 ? 0 : e < ecy ? s.Ec * e : fc);
   const ys = Array.from({ length: NBAR / 2 }, (_, i) => rp * Math.cos((Math.PI / NBAR) * (2 * i + 1)));
-  return { gm, ecu, epu, fc, ecy, pseps, R, Ri, rp, dbar, steel, conc, ys, Abar: s.Ap / NBAR };
+  // Thép thường PRC (JP S-601-05 Hình 3): đàn dẻo lý tưởng Er, σry; không có ứng suất ban đầu,
+  // biến dạng bằng biến dạng bê tông cùng thớ (gốc khi bê tông về 0, như macro nmprc).
+  const rebar = (e) => Math.sign(e) * Math.min(Math.abs(e) * s.Er, s.fry);
+  const yr = s.Ar > 0 ? Array.from({ length: NBAR / 2 }, (_, i) => s.rr * Math.cos((Math.PI / NBAR) * (2 * i + 1))) : [];
+  return { gm, ecu, epu, fc, ecy, pseps, R, Ri, rp, dbar, steel, conc, ys, Abar: s.Ap / NBAR,
+    rebar, yr, Arbar: s.Ar / NBAR };
 }
 
 // Bề rộng vành khăn tại độ sâu d (tính từ thớ nén).
@@ -311,10 +340,18 @@ export function sectionForces(x, s, p) {
     Fs += F; Ms += F * yy;
     bars.push({ y: yy, strain, f, F });
   }
+  // thép thường PRC (20 cặp đối xứng), cũng trừ bê tông chỗ thanh
+  let Fr = 0, Mr = 0;
+  for (const y of m.yr) for (const yy of [y, -y]) {
+    const e = ec(m.R - yy);
+    const F = ((m.rebar(e) - m.conc(e)) * m.Arbar) / 1000;
+    Fr += F; Mr += F * yy;
+  }
+  Fs += Fr; Ms += Mr;
   const N = Fc / 1000 + Fs;
   const M = (Mc / 1000 + Ms) / 1000;
   const yc = Fc > 0 ? Mc / Fc : 0;
-  return { N, M: Math.abs(M) < 1e-12 ? 0 : M, Fc: Fc / 1000, yc, Fs, Ms, bars, x, phi, mode,
+  return { N, M: Math.abs(M) < 1e-12 ? 0 : M, Fc: Fc / 1000, yc, Fs, Ms, Fr, Mr, bars, x, phi, mode,
     epsTop: ec(0), epsSteel: Math.max(...bars.map((b) => b.strain)) };
 }
 
@@ -334,7 +371,7 @@ export function solveX(N, s, p) {
 }
 
 export function mnCurve(s, p) {
-  const Nmin = sectionForces(-Infinity, s, p).N; // thép đều tại εpu: −Ap·σpu/γm
+  const Nmin = sectionForces(-Infinity, s, p).N; // thép đều tại εpu: −Ap·σpu/γm − Ar·σry
   const Nmax = sectionForces(Infinity, s, p).N;  // bê tông đều tại εcu
   const Ns = [];
   for (let i = 1; i <= 16; i++) Ns.push(i === 16 ? 0 : Nmin * (16 - i) / 16);
@@ -356,7 +393,7 @@ export function mnCurve(s, p) {
 // thuần nên không nhân kMcr. Ae = Ao + (n − 1)·Ap. Đường bị chặn ở hai giao điểm với
 // đường cong cực hạn: ngoài đoạn đó cọc phá hoại trước khi nứt.
 export function crackLine(s, pts) {
-  const Ae = s.Ao + (s.n - 1) * s.Ap;
+  const Ae = s.Ao + (s.n - 1) * s.Ap + (s.nr - 1) * s.Ar;
   const k = s.Ze / Ae / 1000;           // kNm/kN
   const f = (N) => s.Mcr + k * N;
   const g = (pt) => f(pt.N) - pt.M;     // > 0: đường nứt nằm ngoài đường cực hạn
