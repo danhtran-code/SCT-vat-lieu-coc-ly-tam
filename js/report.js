@@ -54,7 +54,7 @@ const T = {
     s44p1: (ecu, epu) => `Moment kháng uốn cực hạn xác định từ biểu đồ tương tác M-N, tính theo cách dùng cho cọc bê tông đúc sẵn của JIS A 5373 (Phụ lục E, cũng là nguồn của TCVN 7888 Bảng 5) và sổ tay COPITA 2009: tiết diện phẳng, bê tông không chịu kéo. Trạng thái cực hạn là khi thớ bê tông chịu nén ngoài cùng đạt ε_{cu} = ${ecu} hoặc thép PC chịu kéo đạt ε_{pu} = ${epu}.`,
     s44p2: "Quan hệ ứng suất – biến dạng của vật liệu. Ứng suất trước được xét bằng cách dời gốc: thép PC kéo sẵn σ_{pe}/E_{p}, bê tông nén sẵn σ_{ce}/E_{c}.",
     s44w: (gm, auto) => `σ_{c}, ε_{c} là ứng suất, biến dạng nén của bê tông; σ_{pi}, ε_{pi} là ứng suất, biến dạng kéo của thép PC lớp i; A_{pi} là diện tích thép lớp i (thép quy đổi thành 40 thanh đều trên vòng D_{p}, tương đương ống thành mỏng); y là khoảng cách tới trọng tâm cọc. Diện tích bê tông trừ phần thép chiếm chỗ. Hệ số vật liệu thép γ_{m} = ${gm}${gm === 1 ? " (JIS không dùng hệ số vật liệu)" : ""}.${auto ? " ε_{cu} lấy theo COPITA: 0.0025 với PHC Fc85 và PC, 0.00265 với PHC Fc105." : ""}`,
-    figMN: "Hình 2. Biểu đồ tương tác M-N trạng thái cực hạn",
+    figMN: "Hình 2. Biểu đồ tương tác M–N: cực hạn, nứt, cho phép dài hạn và ngắn hạn",
     mnHead: ["Điểm", "Lực dọc N (kN)", "Trục trung hòa x (mm)", "Moment M (kNm)"],
     muChk: (ratio, req, cls, ok, table, mcr) => table
       ? `Theo TCVN 7888:2014 mục 6.6, moment uốn gãy không nhỏ hơn ${req} lần moment uốn nứt quy định ở Bảng 1 cho cọc loại ${cls} (M_{cr,tc} = ${mcr} kNm): M_{u}/M_{cr,tc} = ${ratio} — **${ok ? "Thỏa mãn" : "Không thỏa TCVN"}**.`
@@ -124,7 +124,7 @@ const T = {
     s44p1: (ecu, epu) => `The ultimate bending moment is taken from the M–N interaction diagram, computed by the method used for precast concrete piles in JIS A 5373 (Annex E, also the source of TCVN 7888 Table 5) and the COPITA 2009 manual: plane sections, no concrete tension. The ultimate state is reached when the extreme compression fibre reaches ε_{cu} = ${ecu} or the PC-bar reaches ε_{pu} = ${epu} in tension.`,
     s44p2: "Material stress–strain relations. Prestress is included by shifting the origin: the PC-bar is pre-strained by σ_{pe}/E_{p} in tension and the concrete by σ_{ce}/E_{c} in compression.",
     s44w: (gm, auto) => `σ_{c}, ε_{c} are the concrete compressive stress and strain; σ_{pi}, ε_{pi} are the tensile stress and strain of PC-bar layer i; A_{pi} is the area of layer i (PC-bars converted into 40 equal bars on D_{p}, equivalent to a thin tube); y is the distance to the pile centroid. The concrete area excludes the bar holes. Steel material factor γ_{m} = ${gm}${gm === 1 ? " (JIS uses no material factor)" : ""}.${auto ? " ε_{cu} follows COPITA: 0.0025 for PHC Fc85 and PC, 0.00265 for PHC Fc105." : ""}`,
-    figMN: "Figure 2. Ultimate M-N interaction diagram",
+    figMN: "Figure 2. M–N interaction diagram: ultimate, cracking, long- and short-term allowable",
     mnHead: ["Point", "Axial force N (kN)", "Neutral axis x (mm)", "Moment M (kNm)"],
     muChk: (ratio, req, cls, ok, table, mcr) => table
       ? `Per TCVN 7888:2014 clause 6.6, the breaking moment shall not be less than ${req} times the cracking moment of Table 1 for class ${cls} (M_{cr,tc} = ${mcr} kNm): M_{u}/M_{cr,tc} = ${ratio} — **${ok ? "Satisfied" : "Not satisfied"}**.`
@@ -203,6 +203,11 @@ const N = {
     t15w: (kc) => `σ_{bt} = k_{bt}·σ_{cu} là cường độ chịu kéo khi uốn của bê tông${kc ? "; k_{cr} là hệ số điều chỉnh moment nứt" : ""}. Khi có lực dọc N, moment nứt thay đổi tuyến tính theo N (JIS A 5373 Phụ lục E, TCVN 7888 Bảng 5). Đường nứt chỉ có nghĩa trong đoạn nằm dưới đường cực hạn; phần N·Z_{e}/A_{e} không nhân k_{cr}.`,
     t16: "Moment kháng uốn cực hạn và biểu đồ tương tác M–N",
     t16mu: "Moment kháng uốn cực hạn M_{u} là moment của biểu đồ M–N tại N = 0 (nhân hệ số k_{Mu} nếu có).",
+    tA: "Biểu đồ M–N cho phép dài hạn và ngắn hạn (JP S-601-05)",
+    tAphc: "Cọc PC, PHC: tiết diện quy đổi đàn hồi, không nứt. Moment cho phép là giá trị nhỏ hơn giữa điều kiện thớ nén và thớ kéo:",
+    tAphcW: (a) => `σ_{ca} = σ_{cu}/α (dài hạn, α = ${a} như mục 1.3), 2σ_{ca} (ngắn hạn); σ_{ta} = σ_{ce}/4 (dài hạn), σ_{ce}/2 (ngắn hạn) là ứng suất kéo cho phép khi uốn.`,
+    tAprc: "Cọc PRC: mô hình thớ như mục 1.6 nhưng vật liệu làm việc đàn hồi và bỏ qua bê tông chịu kéo. Trạng thái cho phép đạt khi thớ bê tông nén ngoài cùng tới σ_{ca} hoặc thép thường chịu kéo ngoài cùng tới σ_{ra}:",
+    tAprcW: (a, ral, fy) => `σ_{ca} = σ_{cu}/α (dài hạn, α = ${a}), 2σ_{ca} (ngắn hạn); σ_{ra} = ${ral} MPa (dài hạn), σ_{ry} = ${fy} MPa (ngắn hạn).`,
     t17: "Kiểm tra nứt khi cẩu lắp, vận chuyển",
     t17w: "L_{c} là chiều dài cọc; n_{l} là số lớp cọc chất chồng; γ là trọng lượng riêng bê tông; [K] là hệ số an toàn yêu cầu.",
     t18: "Tiêu chí đánh giá",
@@ -256,6 +261,11 @@ const N = {
     t15w: (kc) => `σ_{bt} = k_{bt}·σ_{cu} is the flexural tensile strength of concrete${kc ? "; k_{cr} is the adjustment factor for the cracking moment" : ""}. Under axial force N the cracking moment varies linearly with N (JIS A 5373 Annex E, TCVN 7888 Table 5). The cracking line applies only below the ultimate curve; the term N·Z_{e}/A_{e} is not multiplied by k_{cr}.`,
     t16: "Ultimate moment and M–N interaction diagram",
     t16mu: "The ultimate moment M_{u} is the moment of the M–N diagram at N = 0 (multiplied by k_{Mu} if any).",
+    tA: "Allowable M–N diagrams, long term and short term (JP S-601-05)",
+    tAphc: "PC and PHC piles: elastic uncracked transformed section. The allowable moment is the smaller of the compression-fibre and tension-fibre conditions:",
+    tAphcW: (a) => `σ_{ca} = σ_{cu}/α (long term, α = ${a} as in 1.3), 2σ_{ca} (short term); σ_{ta} = σ_{ce}/4 (long term), σ_{ce}/2 (short term) is the allowable flexural tensile stress.`,
+    tAprc: "PRC piles: fibre model as in 1.6 with elastic materials and no concrete tension. The allowable state is reached when the extreme compression fibre reaches σ_{ca} or the extreme tensile deformed bar reaches σ_{ra}:",
+    tAprcW: (a, ral, fy) => `σ_{ca} = σ_{cu}/α (long term, α = ${a}), 2σ_{ca} (short term); σ_{ra} = ${ral} MPa (long term), σ_{ry} = ${fy} MPa (short term).`,
     t17: "Cracking check during lifting and transportation",
     t17w: "L_{c} is the pile length; n_{l} is the number of stacked layers; γ is the unit weight of concrete; [K] is the required safety factor.",
     t18: "Assessment criteria",
@@ -409,7 +419,22 @@ export function buildReport(r, info, lang = "vi") {
   B.push({ t: "li", s: L.s44w(p.gms, r.ecuAuto) });
   B.push({ t: "li", s: M.t16mu });
 
-  B.push({ t: "h2", s: `1.7. ${M.t17}` });
+  B.push({ t: "h2", s: `1.7. ${M.tA}` });
+  if (prc) {
+    B.push({ t: "p", s: M.tAprc });
+    B.push({ t: "eq", lines: [
+      `σ_{c}(y_{top}) = E_{c}ε_{c} ≤ σ_{ca};   |σ_{r}| = E_{r}|ε_{r}| ≤ σ_{ra};   N = ∫σ_{c}dA − ΣA_{pi}σ_{pi} + ΣA_{ri}σ_{ri};   M_{a} = ∫σ_{c}y dA − ΣA_{pi}σ_{pi}y_{i} + ΣA_{ri}σ_{ri}y_{i}`,
+    ] });
+    B.push({ t: "li", s: M.tAprcW(r.alpha, f(r.allow.long.sra, 0), f(r.fry, 0)) });
+  } else {
+    B.push({ t: "p", s: M.tAphc });
+    B.push({ t: "eq", lines: [
+      `M_{ca} = Z_{e}(σ_{ca} − σ_{ce} − \\f{N}{A_{e}});   M_{ta} = Z_{e}(σ_{ce} + \\f{N}{A_{e}} + σ_{ta});   M_{a} = min(M_{ca}; M_{ta})`,
+    ] });
+    B.push({ t: "li", s: M.tAphcW(r.alpha) });
+  }
+
+  B.push({ t: "h2", s: `1.8. ${M.t17}` });
   B.push({ t: "eq", lines: [
     `q_{c} = A_{o}·γ;   M_{1} = \\f{q_{c}L_{c}^{2}}{8};   M_{2} = n_{l}·0.025q_{c}L_{c}^{2};   M_{3} = \\f{q_{c}L_{c}^{2}}{18};   K_{i} = \\f{M_{cr}}{M_{i}} > [K]`,
   ] });
@@ -454,6 +479,8 @@ export function buildReport(r, info, lang = "vi") {
     [L.res[4], "Q_{s}", "kN", f(r.Qs, 1)],
     [L.res[5], "M_{cr}", "kNm", f(r.Mcr, 1)],
     [L.res[6], "M_{u}", "kNm", f(r.Mu, 1)],
+    [lang === "en" ? "Allowable moment, long term (N = 0)" : "Moment cho phép dài hạn (N = 0)", "M_{al}", "kNm", f(r.allow.long.M0, 1)],
+    [lang === "en" ? "Allowable moment, short term (N = 0)" : "Moment cho phép ngắn hạn (N = 0)", "M_{as}", "kNm", f(r.allow.short.M0, 1)],
   ];
   B.push({ t: "table", cols: HEAD5, align: ["c", "l", "c", "c", "r"], head: L.th,
     rows: capRows.map((x, i) => ({ cells: [String(i + 1), ...x] })), keep: true });
@@ -467,6 +494,19 @@ export function buildReport(r, info, lang = "vi") {
     [M.cr[2], "", `${f(cr.start.N, 0)} kN; ${f(cr.start.M, 1)} kNm`],
     [M.cr[3], "", `${f(cr.end.N, 0)} kN; ${f(cr.end.M, 1)} kNm`],
   ].map((cells) => ({ cells })), small: true });
+  {
+    const en = lang === "en", A = r.allow;
+    const sr = prc ? ["σ_{ra}", en ? "Allowable stress of deformed bar" : "Ứng suất cho phép thép thường", "sra"] : ["σ_{ta}", en ? "Allowable flexural tensile stress" : "Ứng suất kéo cho phép khi uốn", "sta"];
+    B.push({ t: "table", cols: [70, 25, 40, 40], align: ["l", "c", "r", "r"],
+      head: [en ? "Allowable state" : "Trạng thái cho phép", en ? "Symbol" : "Ký hiệu", en ? "Long term" : "Dài hạn", en ? "Short term" : "Ngắn hạn"],
+      rows: [
+        [en ? "Allowable compressive stress of concrete (MPa)" : "Ứng suất nén cho phép bê tông (MPa)", "σ_{ca}", f(A.long.sca, 2), f(A.short.sca, 2)],
+        [sr[1] + " (MPa)", sr[0], f(A.long[sr[2]], 2), f(A.short[sr[2]], 2)],
+        [en ? "Allowable moment at N = 0 (kNm)" : "Moment cho phép tại N = 0 (kNm)", "M_{a}", f(A.long.M0, 1), f(A.short.M0, 1)],
+        [en ? "Uniform compression (kN)" : "Nén đều (kN)", "N_{a,max}", f(A.long.Nmax, 0), f(A.short.Nmax, 0)],
+        [en ? "Uniform tension (kN)" : "Kéo đều (kN)", "N_{a,min}", f(A.long.Nmin, 0), f(A.short.Nmin, 0)],
+      ].map((cells) => ({ cells })), small: true, keep: true });
+  }
   const tension = r5Tension(r, lang);
   B.push(...tension.filter((b) => b.t !== "fig"));
 
@@ -488,7 +528,9 @@ export function buildReport(r, info, lang = "vi") {
     ["Q_{s}", "kN", r.Qs],
     ["M_{cr}", "kNm", r.Mcr],
     ["M_{u}", "kNm", r.Mu],
-  ].map((x, i) => ({ cells: [String(i + 1), L.res[i], x[0], x[1], f(x[2], 1)] }));
+    ["M_{al}", "kNm", r.allow.long.M0, lang === "en" ? "Allowable moment, long term (N = 0)" : "Moment cho phép dài hạn (N = 0)"],
+    ["M_{as}", "kNm", r.allow.short.M0, lang === "en" ? "Allowable moment, short term (N = 0)" : "Moment cho phép ngắn hạn (N = 0)"],
+  ].map((x, i) => ({ cells: [String(i + 1), x[3] ?? L.res[i], x[0], x[1], f(x[2], 1)] }));
   B.push({ t: "table", cols: [12, 90, 22, 22, 29], align: ["c", "l", "c", "c", "r"], head: L.th, rows: res, summary: true, keep: true });
   const bad = ["M1", "M2", "M3"].filter((k) => !r.checks[k].ok);
   if (bad.length) B.push({ t: "note", s: (lang === "en" ? "Lifting/stacking not satisfied: " : "Cẩu lắp/xếp cọc không đảm bảo: ") + bad.map((k) => `${k} (K = ${f(r.checks[k].ratio, 2)} < ${r.SF})`).join(", ") + "." });

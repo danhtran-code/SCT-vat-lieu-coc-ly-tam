@@ -18,6 +18,16 @@ Nút nạp PRC D1100 thay 22 trong 44 thanh PC bằng 22Ø16 CB400-V chạy su�
 
 [PHC](phc1100.html) và [PRC](prc1100.html) là hai ví dụ tĩnh Ø1100. Tạo lại bằng `node tools/phc1100.mjs`. Cấp B60, σsp 850 MPa, ứng suất ban đầu của RC bằng 0, tổ hợp nội lực, bề rộng nứt cho phép và kích thước quy đổi kiểm tra cắt chỉ dùng để thử.
 
+## M–N cho phép dài hạn và ngắn hạn
+
+Biểu đồ M–N của tab TCVN 7888 · JIS có thêm hai đường cho phép theo JP S-601-05 (cũng là cách tính Mal, Mas, Nal của catalog Japan Pile):
+
+- PC, PHC: tiết diện quy đổi đàn hồi không nứt, Ma = min(Ze(σca − σce − N/Ae), Ze(σce + N/Ae + σta));
+- PRC: mô hình thớ như M–N cực hạn nhưng vật liệu đàn hồi, bỏ qua bê tông chịu kéo; đạt khi bê tông nén tới σca hoặc thép thường kéo tới σra;
+- σca = σcu/α (α như Ral của TCVN 7888 Phụ lục B) dài hạn, 2σca ngắn hạn; σta = σce/4 và σce/2; σra = 215 MPa dài hạn (195 với CB300-V và SD345 từ D29), σry ngắn hạn.
+
+So với catalog: JP-CPRC Mal, Mas lệch 0–3 %; JP-PHC lệch tới 7 % ở D300 do catalog làm tròn số nguyên và tới 5 % ở vài cọc thành dày. Nal của JP-PHC lệch dưới 2 %. Tọa độ hai đường có trong sheet M-N của file Excel và file CSV.
+
 ## Danh mục cọc tham khảo JPP
 
 Ô **Cọc chuẩn** (tab TCVN 7888 · JIS) liệt kê các cọc của catalog Japan Pile cùng đường kính đang chọn: JP-PHC/ST (JIS A 5373; Fc 85/105/123; loại A, B, C, AH, BH, CH; thành chuẩn, dày, siêu dày; D300–1200) và phần PRC của JP-CPRC (Fc 85/105; loại I–VI; D300–1000). Tổng cộng 301 cọc. Chọn một cọc để điền hình học, thép PC và thép thường, Fc, σce theo catalog. Muốn sửa tiếp thì nhập đè vào các ô. Các hệ số đã chọn để tính lại khớp catalog:

@@ -134,7 +134,7 @@ export async function exportXlsx(r, info, lang = "vi") {
   ws.views = [{ state: "frozen", ySplit: 5 }];
 
   // ---------------------------------------------------------------- M-N
-  mn.columns = [{ width: 8 }, { width: 16 }, { width: 18 }, { width: 16 }, { width: 16 }];
+  mn.columns = [{ width: 8 }, { width: 16 }, { width: 18 }, { width: 16 }, { width: 16 }, { width: 3 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }];
   mn.mergeCells("A1:E1");
   mn.getCell("A1").value = L.figMN.replace(/^[^.]*\.\s*/, "");
   mn.getCell("A1").font = { bold: true, size: 12, color: { argb: BLUE } };
@@ -148,6 +148,18 @@ export async function exportXlsx(r, info, lang = "vi") {
   mh.values = [...L.mnHead.map(plain), vi ? "Mcr(N) (kNm)" : "Mcr(N) (kNm)"];
   mh.eachCell((c) => { c.font = { bold: true }; c.alignment = { horizontal: "center", wrapText: true }; c.border = border; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE4EBF3" } }; });
   mh.height = 30;
+  // Đường M–N cho phép dài hạn, ngắn hạn (JP S-601-05), mỗi đường có điểm N riêng.
+  ["long", "short"].forEach((k, j) => {
+    const c0 = 7 + 2 * j, a = r.allow[k];
+    const lab = vi ? (k === "long" ? "dài hạn" : "ngắn hạn") : (k === "long" ? "long term" : "short term");
+    mn.getCell(4, c0).value = `N ${lab} (kN)`;
+    mn.getCell(4, c0 + 1).value = `${k === "long" ? "Mal" : "Mas"} (kNm)`;
+    for (const c of [c0, c0 + 1]) { const x = mn.getCell(4, c); x.font = { bold: true }; x.alignment = { horizontal: "center", wrapText: true }; x.border = border; x.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE6F2E6" } }; }
+    a.points.forEach((pt, i) => {
+      const n = mn.getCell(MN_FIRST + i, c0), m = mn.getCell(MN_FIRST + i, c0 + 1);
+      n.value = pt.N; m.value = pt.M; n.numFmt = "0.0"; m.numFmt = "0.00"; n.border = border; m.border = border;
+    });
+  });
   const cr = r.mn.crack;
   r.mn.points.forEach((pt, i) => {
     const xr = mn.getRow(MN_FIRST + i);

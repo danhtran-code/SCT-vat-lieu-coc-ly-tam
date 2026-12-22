@@ -382,6 +382,8 @@ function render() {
     card("Q_{s}", "Chịu cắt", r.Qs, "kN", ch.Qs ? `<div class="k-chk">Q<sub>${jpp ? "u,JPP" : "tc"}</sub> = ${fmt(r.std.Q, 1)} · ${badge(ch.Qs)}</div>` : ""),
     card("M_{cr}", "Moment kháng uốn nứt", r.Mcr, "kNm", ch.Mcr ? `<div class="k-chk">M<sub>${jpp ? "c,JPP" : "cr,tc"}</sub> = ${fmt(r.std.Mcr, 1)} · ${badge(ch.Mcr)}</div>` : ""),
     card("M_{u}", "Moment kháng uốn cực hạn", r.Mu, "kNm", !ch.Mu ? "" : jpp ? `<div class="k-chk">M<sub>u,JPP</sub> = ${fmt(r.std.Mu, 1)} · tỷ số ${fmt(ch.Mu.ratio, 2)} · ${badge(ch.Mu)}</div>` : `<div class="k-chk">M<sub>u</sub>/M<sub>cr${ch.Mu.ref === "table" ? ",tc" : ""}</sub> = ${fmt(ch.Mu.ratio, 2)} ≥ ${r.std.ratio} · ${badge(ch.Mu)}</div>`),
+    card("M_{al}", "Moment cho phép dài hạn (N = 0)", r.allow.long.M0, "kNm"),
+    card("M_{as}", "Moment cho phép ngắn hạn (N = 0)", r.allow.short.M0, "kNm"),
     card("σ_{ce}", "Ứng suất hữu hiệu bê tông", r.sce, "MPa", ch.sce ? `<div class="k-chk">${jpp ? "catalog JPP" : "quy định"} ${fmt(r.std.sce, 1)} MPa${r.sceUser ? " · nhập theo hồ sơ" : ""} · ${badge(ch.sce)}</div>` : r.sceUser ? '<div class="k-chk">nhập theo hồ sơ</div>' : ""),
   ].join("");
 
@@ -487,7 +489,8 @@ $("#btn-link").addEventListener("click", async () => {
 
 $("#btn-csv").addEventListener("click", () => {
   if (!last) return;
-  const series=last.view?.series ?? [{id:"TCVN7888-JIS",points:last.r.mn.points}];
+  const series=last.view?.series ?? [{id:"TCVN7888-JIS",points:last.r.mn.points},
+    {id:"allow-long",points:last.r.allow.long.points},{id:"allow-short",points:last.r.allow.short.points}];
   const lines=series.flatMap(s=>s.points.map(p=>
     [s.id,p.N,p.M,p.capacity,p.top,p.bottom].join(",")));
   const csv = ["case,N_kN,M_kNm,Q_kN,eps_top,eps_bottom", ...lines].join("\n");

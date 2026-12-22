@@ -75,6 +75,9 @@ export function mnFigure(r, lang = "vi") {
   const pts = r.mn.points.filter((p) => Number.isFinite(p.M));
   const Ns = pts.map((p) => p.N), Ms = pts.map((p) => p.M);
   const demand = r.mn.demand;
+  const allow = r.allow ? [["long", "#2e7d32", lang === "en" ? "Allowable, long term" : "Cho phép dài hạn", "Mal"], ["short", "#b26a00", lang === "en" ? "Allowable, short term" : "Cho phép ngắn hạn", "Mas"]]
+    .filter(([k]) => r.allow[k]?.points?.every((q) => Number.isFinite(q.M))) : [];
+  for (const [k] of allow) for (const q of r.allow[k].points) { Ns.push(q.N); Ms.push(q.M); }
   if (demand) {
     Ns.push(demand.N, 0);
     Ms.push(demand.M);
@@ -116,6 +119,15 @@ export function mnFigure(r, lang = "vi") {
     const e = cr.end;
     items.push({ t: "text", x: X(e.N) - 2.5, y: Y(e.M) + 5, s: "Mcr(N)", size: 6.5, anchor: "end", color: "#c0392b" });
   }
+  // Đường M–N cho phép dài hạn, ngắn hạn (JP S-601-05)
+  allow.forEach(([k, color, name, sym], i) => {
+    const a = r.allow[k];
+    items.push({ t: "poly", pts: a.points.map((q) => [X(q.N), Y(q.M)]), w: 0.45, stroke: color, dash: k === "long" ? [2.4, 0.9] : [0.9, 0.7] });
+    const ly = T + 5 + i * 4.5;
+    const lx = R - 66;
+    items.push({ t: "line", x1: lx, y1: ly - 1, x2: lx + 7, y2: ly - 1, w: 0.45, stroke: color, dash: k === "long" ? [2.4, 0.9] : [0.9, 0.7] });
+    items.push({ t: "text", x: lx + 8.5, y: ly, s: `${name} · ${sym}(N=0) = ${fmt(a.M0, 1)} kNm`, size: 6, color });
+  });
   if (demand) {
     const x = X(demand.N), y = Y(demand.M);
     const stroke = "#b43922";
@@ -130,9 +142,9 @@ export function mnFigure(r, lang = "vi") {
     items.push({ t: "text", x: X(0) + 2, y: Y(r.Mu) - 2, s: `Mu = ${fmt(r.Mu, 1)} kNm`, size: 7, b: true, color: "#c0392b" });
 
   }
-  const tN = lang === "en" ? "Axial force Nu (kN)" : "Lực dọc trục Nu (kN)";
-  const tM = lang === "en" ? "Bending moment Mu (kNm)" : "Moment uốn Mu (kNm)";
-  const tt = lang === "en" ? "Ultimate M-N interaction curve" : "Quan hệ M-N trạng thái cực hạn";
+  const tN = lang === "en" ? "Axial force N (kN)" : "Lực dọc trục N (kN)";
+  const tM = lang === "en" ? "Bending moment M (kNm)" : "Moment uốn M (kNm)";
+  const tt = lang === "en" ? (r.allow ? "M–N interaction: ultimate, cracking and allowable" : "Ultimate M-N interaction curve") : (r.allow ? "Quan hệ M–N: cực hạn, nứt và cho phép" : "Quan hệ M-N trạng thái cực hạn");
   items.push({ t: "text", x: (L + R) / 2, y: B + 10, s: tN, size: 7.5, anchor: "middle" });
   items.push({ t: "text", x: 6, y: (T + B) / 2, s: tM, size: 7.5, anchor: "middle", rot: -90 });
   items.push({ t: "text", x: (L + R) / 2, y: T - 3, s: tt, size: 8.5, anchor: "middle", b: true });

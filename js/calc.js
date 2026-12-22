@@ -201,6 +201,8 @@ export function calculate(input) {
   const Mu = mn ? mn.Mu * num(p.kMu) : NaN;
   if (mn) for (const pt of mn.points) pt.M *= num(p.kMu);
   if (mn) mn.crack = crackLine(base, mn.points);
+  const allow = mn ? allowStress(base) : null;
+  if (mn) for (const k of ["long", "short"]) Object.assign(allow[k], allowCurve(base, p, allow[k]));
 
   if (!Number.isFinite(p.r5N)||!Number.isFinite(p.r5M)||p.r5M<0)
     errors.push("Nhập lực dọc có dấu và trị tuyệt đối mô men không âm.");
@@ -236,7 +238,7 @@ export function calculate(input) {
     M3: { ratio: Mcr / M3, ok: Mcr / M3 > SF },
   };
 
-  return { ...base, mn, Mu, L, layers, SF, qc, M1, M2, M3, checks, errors };
+  return { ...base, mn, Mu, allow, L, layers, SF, qc, M1, M2, M3, checks, errors };
 }
 
 // ====================================================================== M-N
@@ -284,7 +286,7 @@ function mnModel(s, p) {
   const rebar = (e) => Math.sign(e) * Math.min(Math.abs(e) * s.Er, s.fry);
   const yr = s.Ar > 0 ? Array.from({ length: NBAR / 2 }, (_, i) => s.rr * Math.cos((Math.PI / NBAR) * (2 * i + 1))) : [];
   return { gm, ecu, epu, fc, ecy, pseps, R, Ri, rp, dbar, steel, conc, ys, Abar: s.Ap / NBAR,
-    rebar, yr, Arbar: s.Ar / NBAR };
+    rebar, yr, Arbar: s.Ar / NBAR, dr: R + (s.rr || 0) };
 }
 
 // Bề rộng vành khăn tại độ sâu d (tính từ thớ nén).
@@ -314,20 +316,25 @@ function integrate(f, a, b, m) {
 }
 
 /** Độ cong φ (1/mm) và biến dạng thớ nén khi trục trung hòa ở độ sâu x. */
-function curvature(x, m) {
+function curvature(x, m, lim) {
+  if (lim) { // trạng thái cho phép (PRC): bê tông nén tới σca hoặc thép thường kéo tới σra
+    const phiC = x > 0 ? lim.ec / x : Infinity;
+    const phiR = m.yr.length && x < m.dr ? lim.er / (m.dr - x) : Infinity;
+    return { phi: Math.min(phiC, phiR), mode: phiC <= phiR ? "concrete" : "rebar" };
+  }
   const phiS = x < m.dbar ? (m.epu - m.pseps) / (m.dbar - x) : Infinity; // thép đạt εpu
   const phiC = x > 0 ? m.ecu / x : Infinity;                              // bê tông đạt εcu
   const phi = Math.min(phiS, phiC);
   return { phi, mode: phiC <= phiS ? "concrete" : "steel" };
 }
 
-export function sectionForces(x, s, p) {
+export function sectionForces(x, s, p, lim = null) {
   const m = mnModel(s, p);
   // biến dạng nén tổng của bê tông tại độ sâu d
   let ec, mode, phi = 0;
-  if (x === Infinity) { ec = () => m.ecu; mode = "concrete"; }
-  else if (x === -Infinity) { ec = () => m.pseps - m.epu; mode = "steel"; }
-  else { ({ phi, mode } = curvature(x, m)); ec = (d) => phi * (x - d); }
+  if (x === Infinity) { ec = () => (lim ? lim.ec : m.ecu); mode = "concrete"; }
+  else if (x === -Infinity) { ec = lim ? () => -lim.er : () => m.pseps - m.epu; mode = "steel"; }
+  else { ({ phi, mode } = curvature(x, m, lim)); ec = (d) => phi * (x - d); }
 
   // bê tông: chỉ vùng nén [0, min(x, Do)]; tách tại điểm đạt εcy
   let Fc = 0, Mc = 0;
@@ -370,8 +377,8 @@ export function sectionForces(x, s, p) {
 const toX = (t, Do) => Do * Math.tan((Math.PI / 2) * t);
 
 /** Tìm độ sâu trục trung hòa x (mm) để ΣF = N bằng chia đôi. */
-export function solveX(N, s, p) {
-  const F = (t) => sectionForces(toX(t, s.Do), s, p).N;
+export function solveX(N, s, p, lim = null) {
+  const F = (t) => sectionForces(toX(t, s.Do), s, p, lim).N;
   let lo = -1 + 1e-12, hi = 1 - 1e-12;
   if (!(F(lo) < N && F(hi) > N)) return NaN;
   for (let it = 0; it < 200; it++) {
@@ -396,6 +403,47 @@ export function mnCurve(s, p) {
   }), { N: Nmax, x: null, M: 0 }];
   const i0 = points.findIndex((pt) => pt.N === 0);
   return { Nmin, Nmax, points, originalMin: -s.Ts, Mu: points[i0].M };
+}
+
+// ====================================================================== M–N cho phép
+// JP S-601-05 (Japan Pile), cũng là cách của catalog JP-PHC/ST và JP-CPRC:
+//  - cọc PC, PHC (phần PHC, mục 3.(2)): tiết diện đàn hồi không nứt
+//      M_ca = Ze(σca − σce − N/Ae),  M_ta = Ze(σce + N/Ae + σta),  M_a = min(M_ca, M_ta);
+//  - cọc PRC (mục 2.(2)): mô hình thớ, bỏ qua bê tông chịu kéo; đạt khi thớ bê tông nén ngoài
+//    cùng tới σca hoặc thép thường chịu kéo ngoài cùng tới σra.
+// σca dài hạn = σcu/α (α như R_al của TCVN 7888 Phụ lục B: Fc/3.5 với PHC), ngắn hạn = 2σca;
+// σta = σce/4 (dài hạn), σce/2 (ngắn hạn); σra = 215 MPa (195 với CB300-V và SD345 từ D29) dài hạn,
+// bằng σry khi ngắn hạn (JP S-601-05 Bảng 1, Bảng 3).
+export function allowStress(s) {
+  const sca = s.fcu / s.alpha;
+  const ral = s.fry <= 300 || (s.fry === 345 && s.ds >= 28.6) ? 195 : 215;
+  return {
+    long: { sca, sta: s.sce / 4, sra: ral },
+    short: { sca: 2 * sca, sta: s.sce / 2, sra: s.fry },
+  };
+}
+
+export function allowCurve(s, p, a) {
+  const Ae = s.Ao + (s.n - 1) * s.Ap + (s.nr - 1) * s.Ar;
+  if (!(s.Ar > 0)) {
+    const kM = s.Ze / 1e6, kN = Ae / 1000;
+    const Nmin = -(s.sce + a.sta) * kN, Nmax = (a.sca - s.sce) * kN;
+    const Np = ((a.sca - a.sta) / 2 - s.sce) * kN;
+    const M = (N) => Math.max(0, kM * Math.min(a.sca - s.sce - N / kN, s.sce + N / kN + a.sta));
+    const Ns = [Nmin, ...(Nmin < 0 && Np > 0 ? [0] : []), Np, ...(Np < 0 && Nmax > 0 ? [0] : []), Nmax];
+    return { Ae, Nmin, Nmax, M0: M(0), points: Ns.map((N) => ({ N, M: M(N) })), model: "elastic" };
+  }
+  const lim = { ec: a.sca / s.Ec, er: a.sra / s.Er };
+  const Nmin = sectionForces(-Infinity, s, p, lim).N, Nmax = sectionForces(Infinity, s, p, lim).N;
+  const Ns = [];
+  for (let i = 1; i <= 12; i++) Ns.push(i === 12 ? 0 : Nmin * (12 - i) / 12);
+  for (let j = 1; j < 20; j++) Ns.push(Nmax * j / 20);
+  Ns.push(Nmax * 0.99);
+  const points = [{ N: Nmin, M: 0 }, ...Ns.map((N) => {
+    const x = solveX(N, s, p, lim);
+    return { N, M: Number.isFinite(x) ? sectionForces(x, s, p, lim).M : NaN };
+  }), { N: Nmax, M: 0 }];
+  return { Ae, Nmin, Nmax, M0: points.find((pt) => pt.N === 0).M, points, model: "fiber" };
 }
 
 // ====================================================================== N–Mcr

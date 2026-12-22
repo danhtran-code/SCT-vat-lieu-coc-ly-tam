@@ -164,6 +164,13 @@ for (const cls of CLASSES) for (const Do of DIAMETERS) {
     const q = calculate({ cls: "A", ...jppInputs(e), jpp: jppId(e) });
     if (q.errors.length || q.std.src !== "jpp" || q.sce !== (e.sceCalc ?? e.sce)) { fail++; console.log("SAI  JPP", jppId(e), q.errors); continue; }
     for (const k of Object.keys(span)) if (q.checks[k]) span[k] = [Math.min(span[k][0], q.checks[k].ratio), Math.max(span[k][1], q.checks[k].ratio)];
+    // M–N cho phép (JP S-601-05): PRC theo mô hình thớ khớp catalog; PHC lệch do catalog làm tròn và σce cận dưới.
+    const tol = e.s === "CPRC" ? [0.99, 1.04] : [0.95, 1.08];
+    for (const [k, ref] of [["long", e.Mal], ["short", e.Mas]]) {
+      const x = q.allow[k].M0 / ref;
+      if (!(x >= tol[0] && x <= tol[1])) { fail++; console.log("SAI  M cho phép", jppId(e), k, x.toFixed(3)); }
+    }
+    if (e.s === "PHC" && !(q.allow.long.Nmax / e.Nal > 0.99 && q.allow.long.Nmax / e.Nal < 1.03)) { fail++; console.log("SAI  Nal", jppId(e)); }
   }
   const within = { Mcr: [0.97, 1.05], Mu: [0.95, 1.03], Qs: [0.98, 1.02] };
   for (const [k, [lo, hi]] of Object.entries(within))
