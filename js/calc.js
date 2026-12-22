@@ -168,6 +168,7 @@ export function calculate(input) {
     errors.push("Không xác định được nhánh nén R5. Kiểm tra tiết diện, vật liệu và ứng suất trước.");
   const Mu = mn ? mn.Mu * num(p.kMu) : NaN;
   if (mn) for (const pt of mn.points) pt.M *= num(p.kMu);
+  if (mn) mn.crack = crackLine(base, mn.points);
 
   if (!Number.isFinite(p.r5N)||!Number.isFinite(p.r5M)||p.r5M<0)
     errors.push("Nhập lực dọc có dấu và trị tuyệt đối mô men không âm.");
@@ -346,6 +347,40 @@ export function mnCurve(s, p) {
   }), { N: Nmax, x: null, M: 0 }];
   const i0 = points.findIndex((pt) => pt.N === 0);
   return { Nmin, Nmax, points, originalMin: -s.Ts, Mu: points[i0].M };
+}
+
+// ====================================================================== N–Mcr
+// Đường nứt theo JIS A 5373 E.1 / TCVN 7888 Bảng 5 (M11, M21, M31) và
+// JP S-601 (Get_NMc_PRC): Mcr(N) = (σbt + σce + N/Ae)·Ze, tuyến tính theo N.
+// Phần tại N = 0 lấy đúng Mcr đã tính (kể cả hệ số kMcr); phần N·Ze/Ae là cơ học
+// thuần nên không nhân kMcr. Ae = Ao + (n − 1)·Ap. Đường bị chặn ở hai giao điểm với
+// đường cong cực hạn: ngoài đoạn đó cọc phá hoại trước khi nứt.
+export function crackLine(s, pts) {
+  const Ae = s.Ao + (s.n - 1) * s.Ap;
+  const k = s.Ze / Ae / 1000;           // kNm/kN
+  const f = (N) => s.Mcr + k * N;
+  const g = (pt) => f(pt.N) - pt.M;     // > 0: đường nứt nằm ngoài đường cực hạn
+  const cross = (a, b) => {             // giao của đường nứt với đoạn a–b
+    const t = g(a) / (g(a) - g(b));
+    const N = a.N + t * (b.N - a.N);
+    return { N, M: f(N) };
+  };
+  const N0 = -s.Mcr / k;                // đường nứt cắt trục M = 0 (kéo)
+  let start = null, end = null;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    if (!start) {
+      if (a.N <= N0 && N0 <= b.N && f(N0) <= a.M + (N0 - a.N) * (b.M - a.M) / (b.N - a.N) + 1e-9) start = { N: N0, M: 0 };
+      else if (g(a) > 0 && g(b) <= 0) start = cross(a, b);
+    }
+  }
+  for (let i = pts.length - 1; i > 0; i--) {
+    const a = pts[i - 1], b = pts[i];
+    if (g(b) > 0 && g(a) <= 0) { end = cross(a, b); break; }
+  }
+  if (!start || !end || !(end.N > start.N)) return null;
+  const points = [start, ...(start.N < 0 && end.N > 0 ? [{ N: 0, M: f(0) }] : []), end];
+  return { Ae, slope: k, start, end, points };
 }
 
 /** Trạng thái lưu từ bản cũ (mô hình R5: γm = 1,05, εcu = 0,003) chuyển sang mặc định mới. */

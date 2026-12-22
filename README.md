@@ -48,7 +48,7 @@ Bản web được chuyển từ bảng tính `SCTVL coc ly tam theo TCVN7888 R5
 | Ứng suất trước | σpi, σpt, σcpt, tổn hao do chùng Δσr, do co ngót – từ biến Δσpψ, σpe, σce |
 | Dọc trục | Ral, Ras, Pmax, Ts |
 | Cắt | Qs (công thức Hiệp hội Bê tông Nhật Bản) |
-| Uốn | Mcr, đường cong tương tác M-N cực hạn (từ kéo đều tới nén đều), Mu tại N = 0 |
+| Uốn | Mcr, đường nứt Mcr(N) = Mcr + N·Ze/Ae (JIS A 5373 E.1), đường cong tương tác M-N cực hạn (từ kéo đều tới nén đều), Mu tại N = 0 |
 | Cẩu lắp, vận chuyển | M1 (móc C hai đầu), M2 (xếp chồng kê L/5), M3 (cẩu 1 điểm L/3) |
 | Kiểm tra với TCVN 7888 | σce, Mcr, Mu ≥ k·Mcr (Bảng 1, mục 6.6), Qs so với bảng quy định theo cấp tải A / AB / B / C |
 

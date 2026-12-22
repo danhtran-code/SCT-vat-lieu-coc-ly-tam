@@ -62,6 +62,31 @@ const JIS = {
   if (!(mean >= 1 && mean <= 1.1)) { fail++; console.log(`SAI  trung bình M/M_JIS = ${mean.toFixed(3)}`); }
   console.log(`M/M_JIS tại N1–N3: ${Math.min(...ratios).toFixed(3)}–${Math.max(...ratios).toFixed(3)}, trung bình ${mean.toFixed(3)}`);
 }
+// Đường nứt Mcr(N) = Mcr + N·Ze/Ae so với JIS M11, M21, M31 (cùng tiết diện tra bảng),
+// hai đầu nằm trên đường cực hạn, và đường nứt không vượt đường cực hạn.
+{
+  const JISCR = {
+    300:[392.4,784.8,1177,{A:[44.1,64.7,84.4],B:[54.0,74.6,94.2],C:[58.9,79.5,99.1]}],
+    400:[588.6,1177,1766,{A:[97.1,139.3,182.5],B:[116.7,158.9,202.1],C:[130.5,173.6,215.8]}],
+    600:[1275,2551,3826,{A:[309.0,452.2,594.5],B:[388.5,530.7,673.9],C:[427.7,570.9,713.2]}],
+    800:[1962,3924,5886,{A:[692.6,991.8,1292],B:[839.7,1140,1440],C:[935.9,1235,1534]}],
+    1000:[2943,5886,8829,{A:[1306,1876,2446],B:[1598,2167,2736],C:[1745,2314,2882]}],
+    1200:[3924,7848,11770,{A:[2080,2982,3885],B:[2552,3435,4319],C:[2834,3706,4578]}],
+  };
+  const ratios = [];
+  for (const [D, [N1, N2, N3, byCls]] of Object.entries(JISCR)) for (const [cls, Mj] of Object.entries(byCls)) {
+    const q = calculate({ cls, Do: Number(D) }), cr = q.mn.crack;
+    [N1, N2, N3].forEach((N, i) => ratios.push((q.Mcr + cr.slope * N) / Mj[i]));
+    const Mu = (N) => sectionForces(solveX(N, q, q.p), q, q.p).M;
+    for (const e of [cr.start, cr.end]) if (e.M > 0 && Math.abs(Mu(e.N) - e.M) > 0.01 * Math.max(1, e.M)) { fail++; console.log(`SAI  đầu đường nứt không nằm trên đường cực hạn ${cls} D${D}`); }
+    for (let t = 0.05; t < 1; t += 0.1) { const N = cr.start.N + t * (cr.end.N - cr.start.N); if (q.Mcr + cr.slope * N > Mu(N) * 1.001) { fail++; console.log(`SAI  đường nứt vượt đường cực hạn ${cls} D${D} N=${N}`); break; } }
+  }
+  const mean = ratios.reduce((a, b) => a + b) / ratios.length;
+  if (Math.min(...ratios) < 0.9 || Math.max(...ratios) > 1.05) { fail++; console.log(`SAI  Mcr(N)/JIS ngoài 0,90–1,05`); }
+  console.log(`Mcr(N)/M_JIS tại N1–N3: ${Math.min(...ratios).toFixed(3)}–${Math.max(...ratios).toFixed(3)}, trung bình ${mean.toFixed(3)}`);
+  const k = r.mn.crack;
+  if (!close(k.slope, r.Ze / (r.Ao + (r.n - 1) * r.Ap) / 1000, 1e-12) || !close(k.points.find((q) => q.N === 0).M, r.Mcr, 1e-12)) { fail++; console.log("SAI  công thức đường nứt"); }
+}
 // Cân bằng: mỗi điểm trên đường cong cho đúng N; εcu, εpu không bị vượt
 for (const pt of r.mn.points) {
   if (pt.x == null) continue;

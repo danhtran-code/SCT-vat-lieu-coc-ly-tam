@@ -48,6 +48,8 @@ const T = {
     Ze: "Z_{e} là moment kháng uốn của tiết diện quy đổi, Z_{e} = 2I_{e}/D_{o}; I_{e} là moment quán tính của tiết diện quy đổi:",
     kMcr: (k) => `k_{cr} = ${k} là hệ số điều chỉnh moment nứt (theo bảng tính gốc).`,
     mcrChk: (m, s, cls, r, ok) => `So sánh với moment uốn nứt quy định cho cọc loại ${cls}: M_{cr,tc} = ${s} kNm; M_{cr}/M_{cr,tc} = ${r} — **${ok ? "Thỏa mãn" : "Không thỏa TCVN"}**.`,
+    s43n: "Khi cọc chịu lực dọc N (nén dương), moment nứt thay đổi tuyến tính theo N, như các giá trị M_{11}, M_{21}, M_{31} của JIS A 5373 Phụ lục E và TCVN 7888 Bảng 5:",
+    s43n2: (a, b, c, d) => `Đường nứt được chặn tại hai giao điểm với đường cong cực hạn ở mục 4.4: N = ${a} kN (M = ${b} kNm) và N = ${c} kN (M = ${d} kNm); ngoài đoạn này cọc phá hoại trước khi nứt. Phần N·Z_{e}/A_{e} không nhân hệ số k_{cr}.`,
     s44: "Moment kháng uốn cực hạn của cọc",
     s44p1: (ecu, epu) => `Moment kháng uốn cực hạn xác định từ biểu đồ tương tác M-N, tính theo cách dùng cho cọc bê tông đúc sẵn của JIS A 5373 (Phụ lục E, cũng là nguồn của TCVN 7888 Bảng 5) và sổ tay COPITA 2009: tiết diện phẳng, bê tông không chịu kéo. Trạng thái cực hạn là khi thớ bê tông chịu nén ngoài cùng đạt ε_{cu} = ${ecu} hoặc thép PC chịu kéo đạt ε_{pu} = ${epu}.`,
     s44p2: "Quan hệ ứng suất – biến dạng của vật liệu. Ứng suất trước được xét bằng cách dời gốc: thép PC kéo sẵn σ_{pe}/E_{p}, bê tông nén sẵn σ_{ce}/E_{c}.",
@@ -115,6 +117,8 @@ const T = {
     Ze: "Z_{e} is the section modulus of the transformed section, Z_{e} = 2I_{e}/D_{o}; I_{e} is the moment of inertia of the transformed section:",
     kMcr: (k) => `k_{cr} = ${k} is the adjustment factor for the cracking moment (as in the original calculation sheet).`,
     mcrChk: (m, s, cls, r, ok) => `Compared with the specified cracking moment for class ${cls}: M_{cr,tc} = ${s} kNm; M_{cr}/M_{cr,tc} = ${r} — **${ok ? "Satisfied" : "Not satisfied"}**.`,
+    s43n: "Under axial force N (compression positive) the cracking moment varies linearly with N, as the values M_{11}, M_{21}, M_{31} of JIS A 5373 Annex E and TCVN 7888 Table 5:",
+    s43n2: (a, b, c, d) => `The cracking line is bounded by its two intersections with the ultimate curve of section 4.4: N = ${a} kN (M = ${b} kNm) and N = ${c} kN (M = ${d} kNm); outside this range the pile fails before cracking. The term N·Z_{e}/A_{e} is not multiplied by k_{cr}.`,
     s44: "Ultimate flexural capacity of the pile",
     s44p1: (ecu, epu) => `The ultimate bending moment is taken from the M–N interaction diagram, computed by the method used for precast concrete piles in JIS A 5373 (Annex E, also the source of TCVN 7888 Table 5) and the COPITA 2009 manual: plane sections, no concrete tension. The ultimate state is reached when the extreme compression fibre reaches ε_{cu} = ${ecu} or the PC-bar reaches ε_{pu} = ${epu} in tension.`,
     s44p2: "Material stress–strain relations. Prestress is included by shifting the origin: the PC-bar is pre-strained by σ_{pe}/E_{p} in tension and the concrete by σ_{ce}/E_{c} in compression.",
@@ -283,6 +287,15 @@ export function buildReport(r, info, lang = "vi") {
   if (kc) B.push({ t: "li", s: L.kMcr(p.kMcr) });
   B.push({ t: "eq", lines: [`M_{cr} = ${kc ? `${p.kMcr} × ` : ""}(${f(r.sbt, 2)} + ${f(r.sce, 2)}) × ${E(r.Ze)} × 10^{-6} = **${f(r.Mcr, 1)} kNm**`] });
   if (r.checks.Mcr) B.push({ t: "p", s: L.mcrChk(f(r.Mcr, 1), f(r.std.Mcr, 1), r.cls, f(r.checks.Mcr.ratio, 2), r.checks.Mcr.ok) });
+  const cr = r.mn?.crack;
+  if (cr) {
+    B.push({ t: "p", s: L.s43n });
+    B.push({ t: "eq", lines: [
+      `M_{cr}(N) = M_{cr} + N·\\f{Z_{e}}{A_{e}};   A_{e} = A_{o} + (n − 1)A_{p} = ${f(cr.Ae, 0)} mm^{2};   Z_{e}/A_{e} = ${f(cr.slope * 1000, 1)} mm`,
+      `M_{cr}(N) = ${f(r.Mcr, 1)} + ${f(cr.slope, 5)}·N   (M: kNm; N: kN)`,
+    ] });
+    B.push({ t: "li", s: L.s43n2(f(cr.start.N, 0), f(cr.start.M, 1), f(cr.end.N, 0), f(cr.end.M, 1)) });
+  }
 
   B.push({ t: "h2", s: `4.4. ${L.s44}` });
   B.push({ t: "p", s: L.s44p1(f(r.ecu, 5), p.eps_pu) });

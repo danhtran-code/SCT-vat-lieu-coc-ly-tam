@@ -107,6 +107,15 @@ export function mnFigure(r, lang = "vi") {
     items.push({t:"line",x1:x,x2:x,y1:T+5,y2:B,w:.3,stroke:"#ad6213",dash:[1,1]});
     items.push({t:"text",x,y:T+4,s:"−Ts",anchor:"middle",size:7,color:"#ad6213"});
   }
+  // Đường nứt Mcr(N) = Mcr + N·Ze/Ae, chặn bởi đường cực hạn (JIS A 5373 E.1)
+  const cr = r.mn.crack;
+  if (cr) {
+    items.push({ t: "poly", pts: cr.points.map((q) => [X(q.N), Y(q.M)]), w: 0.4, stroke: "#c0392b", dash: [1.5, 1] });
+    items.push({ t: "circle", cx: X(0), cy: Y(r.Mcr), r: 0.9, fill: "#c0392b" });
+    items.push({ t: "text", x: X(0) + 2, y: Y(r.Mcr) + 4, s: `Mcr = ${fmt(r.Mcr, 1)} kNm`, size: 6.5, color: "#c0392b" });
+    const e = cr.end;
+    items.push({ t: "text", x: X(e.N) - 2.5, y: Y(e.M) + 5, s: "Mcr(N)", size: 6.5, anchor: "end", color: "#c0392b" });
+  }
   if (demand) {
     const x = X(demand.N), y = Y(demand.M);
     const stroke = "#b43922";
@@ -118,9 +127,6 @@ export function mnFigure(r, lang = "vi") {
   } else {
     for (const p of pts) items.push({ t: "circle", cx: X(p.N), cy: Y(p.M), r: 0.6, fill: "#1f5f9e" });
 
-    // Mcr tại N = 0
-    items.push({ t: "line", x1: L, y1: Y(r.Mcr), x2: X(0) + 14, y2: Y(r.Mcr), w: 0.25, stroke: "#c0392b", dash: [1.5, 1] });
-    items.push({ t: "text", x: X(0) + 15, y: Y(r.Mcr) + 1, s: `Mcr = ${fmt(r.Mcr, 1)} kNm`, size: 6.5, color: "#c0392b" });
     // Mu tại N = 0
     items.push({ t: "circle", cx: X(0), cy: Y(r.Mu), r: 1.1, fill: "#c0392b" });
     items.push({ t: "text", x: X(0) + 2, y: Y(r.Mu) - 2, s: `Mu = ${fmt(r.Mu, 1)} kNm`, size: 7, b: true, color: "#c0392b" });

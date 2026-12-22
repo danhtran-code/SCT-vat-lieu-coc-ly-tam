@@ -132,25 +132,27 @@ export async function exportXlsx(r, info, lang = "vi") {
   ws.views = [{ state: "frozen", ySplit: 5 }];
 
   // ---------------------------------------------------------------- M-N
-  mn.columns = [{ width: 8 }, { width: 16 }, { width: 18 }, { width: 16 }];
-  mn.mergeCells("A1:D1");
+  mn.columns = [{ width: 8 }, { width: 16 }, { width: 18 }, { width: 16 }, { width: 16 }];
+  mn.mergeCells("A1:E1");
   mn.getCell("A1").value = L.figMN.replace(/^[^.]*\.\s*/, "");
   mn.getCell("A1").font = { bold: true, size: 12, color: { argb: BLUE } };
-  mn.mergeCells("A2:D3");
+  mn.mergeCells("A2:E3");
   mn.getCell("A2").value = vi
-    ? `JIS A 5373 / COPITA: bê tông song tuyến tới σcu, εcu = ${r.ecu}; thép PC ba đoạn σpy → σpu tại 0.015, εpu = ${r.p.eps_pu}; ứng suất trước bằng dời gốc; 40 thanh quy đổi trên vòng Dp; γm thép = ${r.p.gms}. x là độ sâu trục trung hòa. N âm là kéo. Nmin = −Ap·σpu/γm.`
-    : `JIS A 5373 / COPITA: bilinear concrete to σcu, εcu = ${r.ecu}; trilinear PC-bar σpy to σpu at 0.015, εpu = ${r.p.eps_pu}; prestress by origin shift; 40 equivalent bars on Dp; steel γm = ${r.p.gms}. x is the neutral-axis depth. Negative N denotes tension. Nmin = −Ap·σpu/γm.`;
+    ? `Mcr(N) = Mcr + N·Ze/Ae (JIS A 5373 E.1), chỉ trong đoạn nằm dưới đường cực hạn. JIS A 5373 / COPITA: bê tông song tuyến tới σcu, εcu = ${r.ecu}; thép PC ba đoạn σpy → σpu tại 0.015, εpu = ${r.p.eps_pu}; ứng suất trước bằng dời gốc; 40 thanh quy đổi trên vòng Dp; γm thép = ${r.p.gms}. x là độ sâu trục trung hòa. N âm là kéo. Nmin = −Ap·σpu/γm.`
+    : `Mcr(N) = Mcr + N·Ze/Ae (JIS A 5373 E.1), only where it lies below the ultimate curve. JIS A 5373 / COPITA: bilinear concrete to σcu, εcu = ${r.ecu}; trilinear PC-bar σpy to σpu at 0.015, εpu = ${r.p.eps_pu}; prestress by origin shift; 40 equivalent bars on Dp; steel γm = ${r.p.gms}. x is the neutral-axis depth. Negative N denotes tension. Nmin = −Ap·σpu/γm.`;
   mn.getCell("A2").alignment = { wrapText: true, vertical: "top" };
   mn.getCell("A2").font = { size: 9, italic: true };
   const mh = mn.getRow(4);
-  mh.values = L.mnHead.map(plain);
+  mh.values = [...L.mnHead.map(plain), vi ? "Mcr(N) (kNm)" : "Mcr(N) (kNm)"];
   mh.eachCell((c) => { c.font = { bold: true }; c.alignment = { horizontal: "center", wrapText: true }; c.border = border; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE4EBF3" } }; });
   mh.height = 30;
+  const cr = r.mn.crack;
   r.mn.points.forEach((pt, i) => {
     const xr = mn.getRow(MN_FIRST + i);
-    xr.values = [i + 1, pt.N, pt.x, pt.M];
-    xr.getCell(2).numFmt = "0.0"; xr.getCell(3).numFmt = "0.0"; xr.getCell(4).numFmt = "0.00";
-    for (let k = 1; k <= 4; k++) {
+    const mcrN = cr && pt.N >= cr.start.N && pt.N <= cr.end.N ? r.Mcr + cr.slope * pt.N : null;
+    xr.values = [i + 1, pt.N, pt.x, pt.M, mcrN];
+    xr.getCell(2).numFmt = "0.0"; xr.getCell(3).numFmt = "0.0"; xr.getCell(4).numFmt = "0.00"; xr.getCell(5).numFmt = "0.00";
+    for (let k = 1; k <= 5; k++) {
       const cell = xr.getCell(k);
       cell.border = border;
       if (pt.N === 0) { cell.font = { bold: true }; cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF6D6" } }; }
@@ -159,7 +161,7 @@ export async function exportXlsx(r, info, lang = "vi") {
 
   const tension=r5Tension(r,lang);
   const end=MN_FIRST+r.mn.points.length;
-  mn.mergeCells(end,1,end,4);
+  mn.mergeCells(end,1,end,5);
   mn.getCell(end,1).value=tension[0].s;
   mn.getCell(end,1).alignment={wrapText:true};
   mn.getRow(end).height=65;
