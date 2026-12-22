@@ -51,6 +51,8 @@ uv run --no-project --with pymupdf python -I tools/extract_jpp.py Ref/JP-PHC_ST.
 
 Thuyết minh trình bày theo thứ tự: **1. Cơ sở lý thuyết** (chỉ công thức), **2. Thông số đầu vào** (hình tiết diện, bảng hình học – vật liệu, bảng hệ số, bảng giá trị tham chiếu TCVN 7888 hoặc catalog JPP), **3. Kết quả** (bảng đặc trưng tiết diện, ứng suất trước, bảng sức chịu tải có cột yêu cầu – tỷ số – đánh giá, biểu đồ và bảng M–N, cẩu lắp, so sánh với catalog JPP), **4. Kết luận**. Thuyết minh chỉ trình bày kết quả tính. Đánh giá chỉ có ở mục cẩu lắp, vận chuyển và ở điểm nội lực N–M khi người dùng nhập. Các so sánh với TCVN 7888 Bảng 1 hay catalog JPP (Mcr, Mu, Qs, σce) chỉ hiện trên web để xem, cùng bảng diễn giải từng ô công thức.
 
+Thuyết minh tab TCVN 5574 theo cùng bố cục. Mục kết quả gồm bảng giới hạn tiết diện, các biểu đồ N–M (I-S, I-L, II-S, II-L), bề rộng nứt W và N–Q (Q-S, Q-L, Q-JIS). Mỗi biểu đồ kèm bảng giá trị tại các điểm đặc biệt: đầu kéo, tại N = 0, giá trị lớn nhất và N tương ứng, đầu nén. Đánh giá Đạt/Vượt chỉ có khi nhập tổ hợp nội lực. Tọa độ các đường, biểu đồ miền kéo và biểu đồ từng đường riêng có trong file Excel và trên web.
+
 ## Tab TCVN 5574:2018
 
 1. Xem [so sánh và giới hạn](SO-SANH.md). Chọn loại và đường kính cọc, hiệu chỉnh hình học theo bản vẽ.

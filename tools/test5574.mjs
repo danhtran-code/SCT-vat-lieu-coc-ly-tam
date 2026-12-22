@@ -144,6 +144,9 @@ for(const lang of ['vi','en']){
   const view=report5574(sample,{},lang)
   assert.deepEqual(view.series.map(v=>v.id),['I-S','I-L','II-S','II-L','W-S','W-L','Q-S','Q-L','Q-JIS'])
   assert.doesNotMatch(reportToHtml(view.blocks),/NaN|undefined|Infinity/)
+  // Thuyết minh: không còn bảng tọa độ, không còn biểu đồ miền kéo và biểu đồ từng đường lẻ.
+  assert.ok(!view.blocks.some(b=>b.t==='table'&&b.head?.[2]==='ε_{top} (‰)'))
+  assert.equal(view.blocks.filter(b=>b.t==='fig').length,4)
 }
 console.log("D1100 · 22 PC + 22 RC, hao tổn, nứt, cắt và xuất biểu đồ OK")
 
@@ -155,10 +158,13 @@ for (const input of [{},{NEd:null,MEd:null},{loads:{IS:[{},{}],IL:[],II:[{}]}},{
   assert.equal(r.designOnly,true)
   assert.equal(r.ok,null)
   const view=report5574(r,{},'vi')
-  assert.ok(view.blocks.every(b=>['title','fig'].includes(b.t)))
+  const heads=view.blocks.filter(b=>b.t==='h1').map(b=>b.s)
+  assert.deepEqual(heads.map(h=>h.slice(0,2)),['1.','2.','3.','4.'])
+  assert.ok(!view.blocks.some(b=>/tổ hợp nội lực/.test(b.s??'')))
+  assert.ok(view.blocks.filter(b=>b.t==='fig').length>=3)
   assert.ok(view.series.every(s=>!s.demands.length))
   assert.ok(view.summary.charts.length>=3)
-  assert.doesNotMatch(reportToHtml(view.blocks),/Đạt|Vượt|tổ hợp|NaN|undefined/)
+  assert.doesNotMatch(reportToHtml(view.blocks),/Đạt|Vượt|tổ hợp nội lực|NaN|undefined/)
 }
 const loads={IS:[{NEd:1000,MEd:1600,QS:150},{},{MEd:9000,QS:9000}],
   IL:[{NL:800,ML:1300},{NL:20000}],

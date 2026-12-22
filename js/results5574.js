@@ -70,6 +70,7 @@ export function results(r,tr){
     "Negative N denotes tension. ULS uses 9.2.4. SLS uses (87) and 9.3.2.2.5. Use φ3 = 1.2 in tension and ψs = 1 if axial tension alone causes cracking. Shear per 8.1.3.3.2 stops at mean tensile stress Rbt. Verify anchorage, pile heads and joints separately."));
   notes.push(tr("Kéo đúng tâm kiểm tra thêm theo (52) và (165). Các mốc này độc lập với hai đường phi tuyến. Khi vượt (165) nhưng đường phi tuyến chưa cho nứt, cần kiểm tra riêng bề rộng nứt.",
     "For concentric tension also check (52) and (165), independently of the nonlinear curves. Review width separately if (165) is exceeded before nonlinear cracking."));
+  const nLoad=rows.length; // các dòng trên gắn với tổ hợp tải; phần dưới là ứng suất trước
   const loss=pre.loss;
   if(loss){
     row("σsp,0","MPa",p.jack);
@@ -156,5 +157,5 @@ export function results(r,tr){
   }
   for(const s of series.filter(s=>s.id.startsWith("W")))plot([s]);
   blocks.push({t:"pagebreak"},...charts);
-  return {series,head,rows,notes,blocks,tables,charts};
+  return {series,head,rows,loadRows:rows.slice(0,nLoad),preRows:rows.slice(nLoad),notes,blocks,tables,charts};
 }

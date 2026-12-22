@@ -89,14 +89,135 @@ export function report5574(r, info, lang) {
   const designTitle=(r.As?"PRC":"PHC / PC")+" D"+r.Do+" × "+r.t+" · B"+B+" · "+r.N1+" Ø"+r.dpc+
     (r.As?" + "+r.p.ns+" Ø"+r.p.ds:"")+" · σsp "+fmt(sp,1)+" MPa";
   const charts=[{t:"title",lines:[tr("BIỂU ĐỒ THIẾT KẾ", "DESIGN DIAGRAMS")+" · TCVN 5574:2018",designTitle]},...summary.charts];
-  const blocks = [
-    {t:"title",lines:[title,subtitle]}, ...(meta.length?[{t:"info",rows:meta}]:[]),
-    {t:"fig",fig:sec,caption:L.figSec,width:95}, table([0]),
-    {t:"pagebreak"}, {t:"h1",s:tr("TTGH I · Kéo, nén và uốn ngắn hạn", "Axial force and bending check")},
-    table([1]), model, eq, table([2]), {t:"h2",s:status}, {t:"note",s:note},
-    {t:"h1",s:tr("Tọa độ M–N ngắn hạn","Short-term M–N coordinates")}, curve
-  ];
-  blocks.push(...summary.blocks);
-  if(r.designOnly) return {summary,series:summary.series,title,subtitle,meta,note,groups,sec,graph,blocks:charts,detail:charts,designTitle};
+  const blocks = reportBlocks({r, L, tr, lang, title, subtitle, meta, groups, table, model, eq, summary, sec, designTitle});
+  if(r.designOnly) return {summary,series:summary.series,title,subtitle,meta,note,groups,sec,graph,blocks,detail:charts,designTitle};
   return { summary,series:summary.series,title,subtitle,meta,note,groups,status,sec,graph,blocks,detail:[{t:"note",s:steelSource},table([0,1,2]),model,eq,curve,...summary.blocks] };
+}
+
+// Giá trị tại các điểm đặc biệt của một đường: kéo đều, N = 0, cực đại, nén đều.
+export function keyPoints(points, key = "M") {
+  const pts = points.filter((q) => Number.isFinite(q.N) && Number.isFinite(q[key]));
+  if (pts.length < 2) return null;
+  const Nmin = Math.min(...pts.map((q) => q.N)), Nmax = Math.max(...pts.map((q) => q.N));
+  let at0 = null;
+  for (let i = 1; i < pts.length && at0 == null; i++) {
+    const a = pts[i - 1], b = pts[i];
+    if ((a.N - 0) * (b.N - 0) <= 0 && a.N !== b.N) at0 = a[key] + (b[key] - a[key]) * (0 - a.N) / (b.N - a.N);
+    else if (a.N === 0 && b.N === 0) at0 = Math.max(a[key], b[key]);
+  }
+  const top = pts.reduce((m, q) => (q[key] > m[key] ? q : m), pts[0]);
+  return { Nmin, at0, max: top[key], Nat: top.N, Nmax };
+}
+
+function reportBlocks({ r, L, tr, lang, title, subtitle, meta, groups, table, model, eq, summary, sec, designTitle }) {
+  const p = r.p, e = r.extra, pre = r.pre, f = fmt;
+  const B = [{ t: "title", lines: [title, subtitle] }, ...(meta.length ? [{ t: "info", rows: meta }] : [])];
+  let fig = 0, tab = 0;
+  const figCap = (s) => `${lang === "en" ? "Figure" : "Hình"} ${++fig}. ${s}`;
+  const tabTitle = (s) => ({ t: "p", s: `**${lang === "en" ? "Table" : "Bảng"} ${++tab}. ${s}**` });
+  const notes = summary.notes;
+  const pick = (re) => notes.filter((n) => re.test(n));
+
+  // 1. Cơ sở lý thuyết ----------------------------------------------------
+  B.push({ t: "h1", s: "1. " + tr("CƠ SỞ LÝ THUYẾT", "THEORETICAL BASIS") });
+  B.push({ t: "p", s: tr(
+    "Tiết diện cọc ly tâm ứng lực trước tính theo TCVN 5574:2018 điều 9.1–9.3 (cọc PRC có thêm thép thường không căng). Tải ngắn hạn và dài hạn, một vòng thép PC bám dính, uốn một phương. Đơn vị: mm, MPa, kN, kN·m; N dương là nén, âm là kéo.",
+    "The spun prestressed pile section is designed to TCVN 5574:2018 clauses 9.1–9.3 (PRC piles include non-prestressed bars). Short- and long-term loading, one ring of bonded PC bars, uniaxial bending. Units: mm, MPa, kN, kN·m; positive N is compression, negative is tension.") });
+  B.push({ t: "h2", s: "1.1. " + tr("Đặc trưng tiết diện và lực dọc giới hạn", "Section properties and axial limits") });
+  B.push(eq);
+  B.push({ t: "h2", s: "1.2. " + tr("TTGH I · Mô hình biến dạng phi tuyến (9.2.4)", "ULS · Nonlinear deformation model (9.2.4)") });
+  B.push(model);
+  B.push({ t: "li", s: tr("Đường I-S dùng γb1 = 1 (ngắn hạn), I-L dùng R_{b} nhân 0,9 (dài hạn).", "Curve I-S uses γb1 = 1 (short term), I-L uses 0.9·R_{b} (long term).") });
+  B.push({ t: "h2", s: "1.3. " + tr("TTGH II · Hình thành và mở rộng vết nứt (9.3)", "SLS · Crack initiation and width (9.3)") });
+  for (const s of pick(/^Nứt thẳng góc|^Normal cracks|^W là|^W is/)) B.push({ t: "li", s });
+  B.push({ t: "h2", s: "1.4. " + tr("Khả năng chịu cắt · N–Q", "Shear resistance · N–Q") });
+  for (const s of pick(/\(88\)|Đường N–Q|N–Q curve|Q-JIS|b, h0 để trống|Blank b, h0/)) B.push({ t: "li", s });
+  B.push({ t: "h2", s: "1.5. " + tr("Ứng suất trước", "Prestress") });
+  for (const s of pick(/Căng trên bệ|Pretensioned|σsp do người dùng|Effective prestress supplied|RC do co ngót|RC compression|Rbp/)) B.push({ t: "li", s });
+  B.push({ t: "h2", s: "1.6. " + tr("Giả thiết và phạm vi", "Assumptions and scope") });
+  for (const s of pick(/^N âm là kéo|^Negative N|Kéo đúng tâm|For concentric/)) B.push({ t: "li", s });
+
+  // 2. Thông số đầu vào ---------------------------------------------------
+  B.push({ t: "pagebreak" });
+  B.push({ t: "h1", s: "2. " + tr("THÔNG SỐ ĐẦU VÀO", "INPUT DATA") });
+  B.push({ t: "fig", fig: sec, caption: figCap(L.figSec.replace(/^(Hình|Figure) 1\. /, "")), width: 95 });
+  B.push(tabTitle(tr("Cấu tạo và vật liệu cọc", "Pile geometry and materials")));
+  B.push(table([0, 1]));
+  const preRows = summary.preRows.map(([label, unit, value]) => ({ cells: [label, unit, value] }));
+  B.push(tabTitle(tr("Ứng suất trước và hao tổn", "Prestress and losses")));
+  B.push({ t: "table", head: [tr("Đại lượng", "Quantity"), tr("Đơn vị", "Unit"), tr("Giá trị", "Value")], cols: [70, 30, 40], align: ["l", "c", "r"], rows: preRows, small: true });
+  const shearRows = [
+    [tr("Bề rộng quy đổi", "Equivalent width"), "b", "mm", e.qs?.b ?? p.bw],
+    [tr("Chiều cao làm việc quy đổi", "Equivalent effective depth"), "h_{0}", "mm", e.qs?.h ?? p.hwork],
+    [tr("Diện tích đai hữu hiệu", "Effective link area"), "A_{sw}", "mm²", p.Asw],
+    [tr("Bước đai", "Link spacing"), "s_{w}", "mm", p.sw],
+    [tr("Cường độ đai", "Link strength"), "R_{sw}", "MPa", p.Rsw],
+    [tr("Giới hạn bề rộng nứt ngắn hạn", "Short-term crack width limit"), "[a]_{S}", "mm", p.wS],
+    [tr("Giới hạn bề rộng nứt dài hạn", "Long-term crack width limit"), "[a]_{L}", "mm", p.wD],
+  ].filter((x) => x[4] != null && x[4] !== "");
+  if (shearRows.length) {
+    B.push(tabTitle(tr("Thông số tính cắt và nứt", "Shear and cracking data")));
+    B.push({ t: "table", head: L.th, cols: [12, 85, 25, 20, 33], align: ["c", "l", "c", "c", "r"], small: true,
+      rows: shearRows.map(([n, sy, u, v], i) => ({ cells: [String(i + 1), n, sy, u, f(v, sy === "[a]_{S}" || sy === "[a]_{L}" ? 2 : 1)] })) });
+  }
+
+  // 3. Kết quả ------------------------------------------------------------
+  B.push({ t: "pagebreak" });
+  B.push({ t: "h1", s: "3. " + tr("KẾT QUẢ TÍNH TOÁN", "CALCULATION RESULTS") });
+  B.push({ t: "h2", s: "3.1. " + tr("Giới hạn tiết diện", "Section limits") });
+  B.push(table([2]));
+  const series = summary.series;
+  const keyTable = (list, key, unit) => ({
+    t: "table", small: true, keep: true, cols: [46, 24, 24, 24, 24, 24], align: ["l", "r", "r", "r", "r", "r"],
+    head: [tr("Đường", "Curve"), tr("Đầu kéo N (kN)", "Tension end N (kN)"), `${key} ${tr("tại", "at")} N = 0 (${unit})`, `${key}_{max} (${unit})`, `N ${tr("tại", "at")} ${key}_{max} (kN)`, tr("Đầu nén N (kN)", "Compression end N (kN)")],
+    rows: list.map((s) => ({ s, k: keyPoints(s.points, key === "Q" ? "capacity" : "M") })).filter((x) => x.k)
+      .map(({ s, k }) => ({ cells: [s.id + " · " + s.label, f(k.Nmin, 0), f(k.at0, 1), f(k.max, 1), f(k.Nat, 0), f(k.Nmax, 0)] })),
+  });
+  const chart = (list, cap) => ({ t: "fig", fig: interaction(list), width: 160, caption: figCap(cap) });
+  const nm = series.filter((s) => /^I/.test(s.id));
+  let sub = 1;
+  B.push({ t: "h2", s: `3.${++sub}. ` + tr("Biểu đồ tương tác N–M", "N–M interaction diagram"), minSpace: 120 });
+  B.push(chart(nm, tr("N–M · I sức kháng, II hình thành nứt · S ngắn hạn, L dài hạn (hai đường II trùng nhau)", "N–M · I strength, II cracking · S short term, L long term (II curves coincide)")));
+  B.push(tabTitle(tr("Giá trị tại các điểm đặc biệt của đường N–M", "Values at characteristic points of the N–M curves")));
+  B.push(keyTable(nm, "M", "kN·m"));
+  const w = series.filter((s) => /^W/.test(s.id));
+  if (w.length) {
+    B.push({ t: "h2", s: `3.${++sub}. ` + tr("Giới hạn bề rộng vết nứt", "Crack width boundaries"), minSpace: 120 });
+    B.push(chart(w, w.map((s) => s.id + " · " + s.label).join(" / ")));
+    B.push(tabTitle(tr("Giá trị tại các điểm đặc biệt của đường W", "Values at characteristic points of the W curves")));
+    B.push(keyTable(w, "M", "kN·m"));
+  }
+  const q = series.filter((s) => /^Q/.test(s.id));
+  if (q.length) {
+    B.push({ t: "h2", s: `3.${++sub}. ` + tr("Biểu đồ khả năng chịu cắt N–Q", "N–Q shear diagram"), minSpace: 120 });
+    B.push(chart(q, q.map((s) => s.id + " · " + s.label).join(" / ")));
+    B.push(tabTitle(tr("Giá trị tại các điểm đặc biệt của đường N–Q", "Values at characteristic points of the N–Q curves")));
+    B.push(keyTable(q, "Q", "kN"));
+  }
+  if (!r.designOnly) {
+    B.push({ t: "h2", s: `3.${++sub}. ` + tr("Kiểm tra theo tổ hợp nội lực", "Checks for the entered actions") });
+    for (const b of summary.tables) B.push(b.t === "h1" ? { t: "p", s: `**${b.s}**` } : b);
+    if (summary.loadRows.length) B.push({ t: "table", head: summary.head, cols: [42, 16, 22, 22, 22], align: ["l", "c", "r", "r", "c"], small: true, rows: summary.loadRows.map((cells) => ({ cells })) });
+  }
+
+  // 4. Kết luận -----------------------------------------------------------
+  B.push({ t: "h1", s: "4. " + tr("KẾT LUẬN", "CONCLUSION"), minSpace: 80 });
+  B.push({ t: "p", s: tr("Khả năng chịu lực của tiết diện cọc ", "Section resistance of pile ") + designTitle + ":" });
+  const kp = (id, key = "M") => { const s = series.find((x) => x.id === id); return s ? keyPoints(s.points, key) : null; };
+  const IS = kp("I-S"), IL = kp("I-L"), CR = kp("II-S"), QS = kp("Q-S", "capacity"), QL = kp("Q-L", "capacity"), QJ = kp("Q-JIS", "capacity");
+  const res = [
+    [tr("Kéo đúng tâm (52)", "Concentric tension (52)"), "T_{52}", "kN", e.T52],
+    [tr("Kéo gây nứt (165)", "Cracking tension (165)"), "T_{165}", "kN", e.T165],
+    [tr("Nén đều ngắn hạn", "Uniform compression, short term"), "N_{0}", "kN", r.max],
+    [tr("Uốn thuần ngắn hạn (N = 0)", "Pure bending, short term (N = 0)"), "M_{0,S}", "kN·m", IS?.at0],
+    [tr("Uốn thuần dài hạn (N = 0)", "Pure bending, long term (N = 0)"), "M_{0,L}", "kN·m", IL?.at0],
+    [tr("Moment lớn nhất ngắn hạn", "Maximum moment, short term"), "M_{max,S}", "kN·m", IS?.max],
+    [tr("Moment hình thành nứt (N = 0)", "Cracking moment (N = 0)"), "M_{crc}", "kN·m", CR?.at0],
+    [tr("Lực cắt ngắn hạn (N = 0)", "Shear, short term (N = 0)"), "Q_{S}", "kN", QS?.at0],
+    [tr("Lực cắt dài hạn (N = 0)", "Shear, long term (N = 0)"), "Q_{L}", "kN", QL?.at0],
+    [tr("Lực cắt Qu JIS (N = 0)", "Shear Qu JIS (N = 0)"), "Q_{u,JIS}", "kN", QJ?.at0],
+  ].filter((x) => Number.isFinite(x[3]));
+  B.push({ t: "table", head: L.th, cols: [12, 90, 22, 22, 29], align: ["c", "l", "c", "c", "r"], summary: true, keep: true,
+    rows: res.map(([n, sy, u, v], i) => ({ cells: [String(i + 1), n, sy, u, f(v, 1)] })) });
+  return B;
 }
