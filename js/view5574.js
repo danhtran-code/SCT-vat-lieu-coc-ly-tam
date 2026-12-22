@@ -114,7 +114,7 @@ function reportBlocks({ r, L, tr, lang, title, subtitle, meta, groups, table, mo
   const B = [{ t: "title", lines: [title, subtitle] }, ...(meta.length ? [{ t: "info", rows: meta }] : [])];
   let fig = 0, tab = 0;
   const figCap = (s) => `${lang === "en" ? "Figure" : "Hình"} ${++fig}. ${s}`;
-  const tabTitle = (s) => ({ t: "p", s: `**${lang === "en" ? "Table" : "Bảng"} ${++tab}. ${s}**` });
+  const tabTitle = (s) => ({ t: "p", s: `**${lang === "en" ? "Table" : "Bảng"} ${++tab}. ${s}**`, minSpace: 40 });
   const notes = summary.notes;
   const pick = (re) => notes.filter((n) => re.test(n));
 
@@ -138,8 +138,7 @@ function reportBlocks({ r, L, tr, lang, title, subtitle, meta, groups, table, mo
   for (const s of pick(/^N âm là kéo|^Negative N|Kéo đúng tâm|For concentric/)) B.push({ t: "li", s });
 
   // 2. Thông số đầu vào ---------------------------------------------------
-  B.push({ t: "pagebreak" });
-  B.push({ t: "h1", s: "2. " + tr("THÔNG SỐ ĐẦU VÀO", "INPUT DATA") });
+  B.push({ t: "h1", s: "2. " + tr("THÔNG SỐ ĐẦU VÀO", "INPUT DATA"), minSpace: 110 });
   B.push({ t: "fig", fig: sec, caption: figCap(L.figSec.replace(/^(Hình|Figure) 1\. /, "")), width: 95 });
   B.push(tabTitle(tr("Cấu tạo và vật liệu cọc", "Pile geometry and materials")));
   B.push(table([0, 1]));
@@ -162,8 +161,7 @@ function reportBlocks({ r, L, tr, lang, title, subtitle, meta, groups, table, mo
   }
 
   // 3. Kết quả ------------------------------------------------------------
-  B.push({ t: "pagebreak" });
-  B.push({ t: "h1", s: "3. " + tr("KẾT QUẢ TÍNH TOÁN", "CALCULATION RESULTS") });
+  B.push({ t: "h1", s: "3. " + tr("KẾT QUẢ TÍNH TOÁN", "CALCULATION RESULTS"), minSpace: 80 });
   B.push({ t: "h2", s: "3.1. " + tr("Giới hạn tiết diện", "Section limits") });
   B.push(table([2]));
   const series = summary.series;

@@ -181,7 +181,7 @@ export async function reportToPdf(blocks, { base = "./", header = "", footerLeft
         para(b.s, 10.5, 0, { color: [20, 60, 110] });
         break;
       }
-      case "p": para(b.s, 10, 0); break;
+      case "p": if (b.minSpace) need(b.minSpace); para(b.s, 10, 0); break;
       case "li": para(`– ${b.s}`, 10, 4); break;
       case "note": para(b.s, 8.5, 0, { italic: true, color: [90, 100, 110] }); y += 1; break;
       case "eq": {

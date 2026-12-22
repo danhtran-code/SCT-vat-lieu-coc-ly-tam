@@ -358,7 +358,7 @@ export function buildReport(r, info, lang = "vi") {
   const B = [];
   let fig = 0, tab = 0;
   const figCap = (s) => `${lang === "en" ? "Figure" : "Hình"} ${++fig}. ${s}`;
-  const tabTitle = (s) => ({ t: "p", s: `**${lang === "en" ? "Table" : "Bảng"} ${++tab}. ${s}**` });
+  const tabTitle = (s) => ({ t: "p", s: `**${lang === "en" ? "Table" : "Bảng"} ${++tab}. ${s}**`, minSpace: 40 });
 
   B.push({ t: "title", lines: [L.title1, L.title2] });
   const inf = [];
