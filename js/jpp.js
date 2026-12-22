@@ -33,12 +33,17 @@ export const jppSce = (e) => e.sceCalc ?? e.sce;
 export function jppInputs(e) {
   return {
     Do: e.D, t: e.t, Dp: e.pcd, N1: e.n, dpc: e.dpc,
-    mixType: "custom", customPile: "PHC", jisType: "D", fcu: e.fc, Ec: e.fc === 123 ? 42000 : 40000,
+    kind: e.s === "CPRC" ? "PRC" : "PHC", mixType: "custom", jisType: "D", fcu: e.fc, Ec: e.fc === 123 ? 42000 : 40000,
     kbt: +(jppSbt(e) / e.fc).toFixed(5), kt: +(5.5 / e.fc).toFixed(5), eps_cu: jppEcu(e), sce_in: jppSce(e),
-    ns: e.s === "CPRC" ? e.nr : 0, ds: e.ds ?? 16, Ds: e.Dr ?? null, grade: e.s === "CPRC" ? 345 : 400,
+    ...(e.s === "CPRC" ? { ns: e.nr, ds: e.ds, Ds: e.Dr ?? null, grade: 345 } : {}),
   };
 }
 
 /** Tên loại ngắn dùng cho dòng "Loại cọc", chân trang PDF: "JP-PHC105 B dày", "JP-CPRC85 III". */
 export const jppClass = (e, lang = "vi") =>
   `JP-${e.s === "PHC" ? "PHC" + (e.fc === 85 ? "" : e.fc) : "CPRC" + e.fc} ${e.cls}${((lang === "en" ? SPEC_EN : SPEC_VI)[e.spec] ?? "").replace(" ·", "")}`;
+
+/** Cọc cùng dòng (series, Fc, loại, kiểu thành) ở đường kính D; không có thì null. */
+export function jppSame(e, D) {
+  return e ? JPP.find((x) => x.D === D && x.s === e.s && x.fc === e.fc && x.cls === e.cls && x.spec === e.spec) ?? null : null;
+}

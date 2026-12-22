@@ -71,7 +71,7 @@ export async function exportXlsx(r, info, lang = "vi") {
     Ec: r.EcAuto ? "33500*0.95*(25/24)^2*({fcu}/60)^(1/3)" : null,
     Mu: `'M-N'!D${muRow}`,
   };
-  const INPUTS = new Set(["cls", "Do", "t", "Dp", "N1", "dpc", "fcu", "Ec", "eps_s", "psi", "fpu", "fpy", "Ep", "k", "L", "layers", "ns", "ds", "Dr", "fry", "Er"]);
+  const INPUTS = new Set(["kind", "cls", "Do", "t", "Dp", "N1", "dpc", "fcu", "Ec", "eps_s", "psi", "fpu", "fpy", "Ep", "k", "L", "layers", "ns", "ds", "Dr", "fry", "Er"]);
 
   const jpp = r.std.src === "jpp";
   // [tỷ số, điều kiện đạt (F# = ô tỷ số), chữ khi không đạt, định dạng]
@@ -80,7 +80,7 @@ export async function exportXlsx(r, info, lang = "vi") {
   const checkF = {
     sce: ["({sce}-{std.sce})/{std.sce}", "F#>=-0.05", vi ? "Không thỏa" : "Not satisfied", "0.0%"],
     Mcr: ["{Mcr}/{std.Mcr}", jpp ? "F#>=0.95" : "F#>=1", NOK, "0.00"],
-    Mu: [jpp ? "{Mu}/{std.Mu}" : r.checks.Mu.ref === "table" ? "{Mu}/{std.Mcr}" : "{Mu}/{Mcr}", jpp ? "F#>=0.95" : "F#>={std.ratio}", NOK, "0.00"],
+    Mu: [jpp ? "{Mu}/{std.Mu}" : r.checks.Mu?.ref === "table" ? "{Mu}/{std.Mcr}" : "{Mu}/{Mcr}", jpp ? "F#>=0.95" : "F#>={std.ratio}", NOK, "0.00"],
     Qs: ["{Qs}/{std.Q}", jpp ? "F#>=0.95" : "F#>=1", NOK, "0.00"],
     M1: ["{Mcr}/{M1}", "F#>{SF}", vi ? "Không đảm bảo – không cẩu móc C 2 đầu" : NOK2, "0.00"],
     M2: ["{Mcr}/{M2}", "F#>{SF}", NOK2, "0.00"],

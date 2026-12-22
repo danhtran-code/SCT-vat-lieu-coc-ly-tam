@@ -13,10 +13,10 @@ import { shearSection } from "./checks5574.js";
 import { report5574 } from "./view5574.js";
 
 import { concrete, pcSteel, jis, cylinder, migrateMaterials } from "./materials.js";
-import { jppFor, jppId, jppLabel, jppEntry, jppInputs } from "./jpp.js";
+import { jppFor, jppId, jppLabel, jppEntry, jppInputs, jppSame } from "./jpp.js";
 
-const DEFAULTS = { ...R5_DEFAULTS, ...VN_DEFAULTS, mixType:"PHC", jisType:"D" };
-const TEXT_KEYS = new Set(["cls","pcGrade","mixType","customPile","jisType","jpp"]);
+const DEFAULTS = { ...R5_DEFAULTS, ...VN_DEFAULTS, kind:"PHC", mixType:"std", jisType:"D" };
+const TEXT_KEYS = new Set(["kind","cls","pcGrade","mixType","jisType","jpp"]);
 const STORE = "sct-coc-ly-tam.v1";
 const OPTIONAL = new Set(["t", "Dp", "N1", "dpc", "Ec", "eps_cu", "sce_in"]);
 const INFO_DEFAULTS = { company: "Công ty CP Đầu tư Phan Vũ", project: "", pile: "", author: "", checker: "", date: "" };
@@ -50,36 +50,91 @@ doSel.innerHTML = DIAMETERS.map((d) => `<option value="${d}">${d}</option>`).joi
 const fields = form.elements;
 for (const {B} of concrete) fields.B.add(new Option("B" + B, B));
 for (const [key, row] of Object.entries(pcSteel)) {
-  const label = row.family === "jis" ? "JIS G 3137 · D 1275/1420 (R5)"
+  const label = row.family === "jis" ? "JIS G 3137 · D 1275/1420"
     : (row.family === "wire" ? "Dây " : "Thanh ") + row.grade + " · " + row.code;
   fields.pcGrade.add(new Option(label,key));
 }
 fields.pcGrade.add(new Option("Nhập theo hồ sơ","custom"));
 
-// Danh mục JPP theo đường kính đang chọn. Đổi đường kính thì bỏ chọn cọc JPP không cùng D.
-function fillJpp(keep = fields.jpp.value) {
-  const D = Number(doSel.value), list = jppFor(D);
-  const group = (s, title) => {
-    const items = list.filter((e) => e.s === s);
-    return items.length ? `<optgroup label="${title} · D${D}">${items.map((e) => `<option value="${jppId(e)}">${jppLabel(e)}</option>`).join("")}</optgroup>` : "";
-  };
-  fields.jpp.innerHTML = '<option value="">TCVN 7888 · bảng tra theo loại cọc</option>' +
-    group("PHC", "JPP · JP-PHC/ST (JIS A 5373)") + group("CPRC", "JPP · JP-CPRC (PRC)");
-  fields.jpp.value = jppEntry(keep)?.D === D ? keep : "";
-  fields.cls.disabled = !!fields.jpp.value;
+// ------------------------------------------------------------------ cọc chuẩn
+// Chủng loại PC/PHC: cấu tạo theo bảng thông số cọc điển hình TCVN 7888 theo loại A–C,
+// hoặc chọn một cọc JP-PHC/ST. PRC: theo catalog JP-CPRC (TCVN 7888 không có PRC).
+// Đổi chủng loại, đường kính, loại cọc hay cọc chuẩn thì điền lại các ô theo cọc chuẩn.
+const MAT_KEYS = ["mixType", "Ec", "kbt", "kt", "eps_cu", "sce_in", "jisType"];
+
+function setFields(values) {
+  for (const [k, v] of Object.entries(values)) if (fields[k]) fields[k].value = v ?? "";
 }
-doSel.addEventListener("change", () => fillJpp());
-fields.jpp.addEventListener("change", () => {
+
+function fillJpp(keep = fields.jpp.value) {
+  const D = Number(doSel.value), kind = fields.kind.value;
+  const s = kind === "PRC" ? "CPRC" : "PHC";
+  const list = kind === "PC" ? [] : jppFor(D).filter((e) => e.s === s);
+  const first = kind === "PRC"
+    ? (list.length ? "Nhập theo hồ sơ" : "Nhập theo hồ sơ (catalog JP-CPRC không có D" + D + ")")
+    : "TCVN 7888 · theo loại cọc A – C";
+  fields.jpp.innerHTML = `<option value="">${first}</option>` + (list.length
+    ? `<optgroup label="${kind === "PRC" ? "JP-CPRC (Japan Pile)" : "JP-PHC/ST · JIS A 5373 (Japan Pile)"} · D${D}">${list.map((e) => `<option value="${jppId(e)}">${jppLabel(e)}</option>`).join("")}</optgroup>`
+    : "");
+  fields.jpp.value = list.some((e) => jppId(e) === keep) ? keep : "";
+  lastJpp = fields.jpp.value;
+  syncPileUI();
+}
+
+function syncPileUI() {
+  const kind = fields.kind.value, e = jppEntry(fields.jpp.value);
+  $("#jpp-box").hidden = kind === "PC";
+  $("#cls-box").hidden = !!e;
+  $("#prc-box").hidden = kind !== "PRC";
+  $("#std-hint").innerHTML = e
+    ? `Cọc chuẩn ${jppLabel(e)}: cấu tạo, vật liệu và σ<sub>ce</sub> điền theo catalog Japan Pile. Vẫn sửa được từng ô.`
+    : kind === "PRC"
+    ? "TCVN 7888 không quy định cọc PRC. Cấu tạo thép PC lấy theo bảng TCVN 7888 của loại cọc đã chọn, thép thường nhập theo hồ sơ."
+    : "Các ô dưới tự điền theo bảng thông số cọc điển hình TCVN 7888 khi đổi chủng loại, đường kính hoặc loại cọc. Vẫn sửa được từng ô.";
+}
+
+/** Cấu tạo thép PC theo bảng TCVN 7888 (loại cọc, đường kính); ô trống nếu bảng không có. */
+function fillTable() {
+  const D = Number(doSel.value), sec = SECTION[fields.cls.value] || {};
+  setFields({ t: lookup(sec.t || [], null, D), Dp: lookup(DP, null, D), N1: lookup(sec.n || [], null, D), dpc: lookup(sec.d || [], null, D) });
+}
+
+let lastJpp = "";
+function applyStandard(which) {
+  const kind = fields.kind.value, D = Number(doSel.value);
+  const prev = jppEntry(lastJpp);
+  let next = fields.jpp.value;
+  if (which !== "jpp") {
+    const series = { PHC: "PHC", PRC: "CPRC" }[kind];
+    const same = prev?.s === series ? jppSame(prev, D) : null;
+    next = same ? jppId(same) : "";
+    if (!same && kind === "PRC" && which !== "cls") {
+      const list = jppFor(D).filter((e) => e.s === "CPRC");
+      const pick = list.find((e) => e.fc === 85) ?? list[0];
+      if (pick) next = jppId(pick);
+    }
+  }
+  fillJpp(next);
   const e = jppEntry(fields.jpp.value);
-  if (e) for (const [k, v] of Object.entries(jppInputs(e))) if (fields[k]) fields[k].value = v ?? "";
-  fields.cls.disabled = !!e;
+  if (e) setFields(jppInputs(e));
+  else {
+    if (prev || which === "kind") setFields(Object.fromEntries(MAT_KEYS.map((k) => [k, DEFAULTS[k]])));
+    fillTable();
+    if (kind === "PRC" && (prev?.s === "CPRC" || !(Number(fields.ns.value) > 0)))
+      setFields({ ns: fields.N1.value, ds: 16, Ds: "", grade: 400 });
+  }
+  lastJpp = fields.jpp.value;
+  syncPileUI();
   syncR5();
-});
+}
+fields.kind.addEventListener("change", () => applyStandard("kind"));
+doSel.addEventListener("change", () => applyStandard("Do"));
+fields.cls.addEventListener("change", () => applyStandard("cls"));
+fields.jpp.addEventListener("change", () => applyStandard("jpp"));
 
 function syncR5() {
   const mix = fields.mixType.value, grade = fields.jisType.value;
-  $("#custom-pile").hidden = mix !== "custom";
-  const props = { fcu:cylinder[mix], ...jis[grade] };
+  const props = { fcu: mix === "std" ? cylinder[fields.kind.value === "PC" ? "PC" : "PHC"] : undefined, ...jis[grade] };
   for (const key of ["fcu","fpy","fpu"]) {
     fields[key].readOnly = props[key] !== undefined;
     if (fields[key].readOnly) fields[key].value = props[key];
@@ -135,11 +190,14 @@ function setForm(state) {
       el.value = v === null || v === undefined ? "" : v;
     }
   }
+  if (!["PC", "PHC", "PRC"].includes(fields.kind.value)) fields.kind.value = "PHC";
+  if (!["std", "custom"].includes(fields.mixType.value)) fields.mixType.value = "std";
   fillJpp(state.inp?.jpp ?? "");
+  if (!fields.jpp.value && ["t", "Dp", "N1", "dpc"].every((k) => fields[k].value === "")) fillTable();
 }
 
 $("#sample-prc").addEventListener("click",()=>{
-  const sample={...VN_DEFAULTS,...example1100};
+  const sample={...VN_DEFAULTS,...example1100,kind:"PRC"};
   for(const [key,value] of Object.entries(sample)) {
     if(form.elements[key])form.elements[key].value=value??"";
   }
@@ -238,7 +296,8 @@ function render() {
   updatePlaceholders(inp);
   const vn = method === "5574";
   const lang = $("#lang").value;
-  const r = vn ? calculate5574(inp) : calculate(inp);
+  // Thép thường chỉ tính khi chủng loại là PRC (ô nhập dùng chung hai tab).
+  const r = vn ? calculate5574({ ...inp, ns: inp.kind === "PRC" ? inp.ns : 0 }) : calculate(inp);
   if (vn && r.Do > 0 && r.t > 0) {
     const q = shearSection(r.Do, r.t);
     fields.bw.placeholder = `${fmt(q.b, 0)} (JP: 0,8·be)`;
@@ -265,7 +324,7 @@ function render() {
   $("#kpis").hidden = false;
   $(".figs").hidden = false;
   $("#btn-csv").hidden = r.errors.length > 0;
-  $("#btn-csv").textContent=vn?"Tải các đường M–N và N–Q (.csv)":"Tải đường M–N R5 (.csv)";
+  $("#btn-csv").textContent=vn?"Tải các đường M–N và N–Q (.csv)":"Tải đường M–N (.csv)";
 
   const err = $("#errors");
   if (r.errors.length) {
@@ -317,13 +376,13 @@ function render() {
     card("R_{as}", "Nén dọc trục ngắn hạn", r.Ras, "kN"),
     card("R_{al}", "Nén dọc trục dài hạn", r.Ral, "kN"),
     card("P_{max}", "Tải thi công lớn nhất", r.Pmax, "kN"),
-    card("T_{s}", "Mốc mất nén trước R5", r.Ts, "kN"),
-    card("N_{0,R5}", "Nén đều · mô hình R5", r.mn.Nmax, "kN"),
-    card("N_{min}", "Kéo đều · mô hình thép R5", r.mn.Nmin, "kN"),
+    card("T_{s}", "Lực kéo mất nén trước", r.Ts, "kN"),
+    card("N_{0}", "Nén đều · đường M–N", r.mn.Nmax, "kN"),
+    card("N_{min}", "Kéo đều · đường M–N", r.mn.Nmin, "kN"),
     card("Q_{s}", "Chịu cắt", r.Qs, "kN", ch.Qs ? `<div class="k-chk">Q<sub>${jpp ? "u,JPP" : "tc"}</sub> = ${fmt(r.std.Q, 1)} · ${badge(ch.Qs)}</div>` : ""),
     card("M_{cr}", "Moment kháng uốn nứt", r.Mcr, "kNm", ch.Mcr ? `<div class="k-chk">M<sub>${jpp ? "c,JPP" : "cr,tc"}</sub> = ${fmt(r.std.Mcr, 1)} · ${badge(ch.Mcr)}</div>` : ""),
-    card("M_{u}", "Moment kháng uốn cực hạn", r.Mu, "kNm", (jpp ? `<div class="k-chk">M<sub>u,JPP</sub> = ${fmt(r.std.Mu, 1)} · tỷ số ${fmt(ch.Mu.ratio, 2)} · ${badge(ch.Mu)}</div>` : `<div class="k-chk">M<sub>u</sub>/M<sub>cr${ch.Mu.ref === "table" ? ",tc" : ""}</sub> = ${fmt(ch.Mu.ratio, 2)} ≥ ${r.std.ratio} · ${badge(ch.Mu)}</div>`)),
-    card("σ_{ce}", "Ứng suất hữu hiệu bê tông", r.sce, "MPa", `<div class="k-chk">${jpp ? "catalog JPP" : "quy định"} ${fmt(r.std.sce, 1)} MPa${r.sceUser ? " · nhập theo hồ sơ" : ""} · ${badge(ch.sce)}</div>`),
+    card("M_{u}", "Moment kháng uốn cực hạn", r.Mu, "kNm", !ch.Mu ? "" : jpp ? `<div class="k-chk">M<sub>u,JPP</sub> = ${fmt(r.std.Mu, 1)} · tỷ số ${fmt(ch.Mu.ratio, 2)} · ${badge(ch.Mu)}</div>` : `<div class="k-chk">M<sub>u</sub>/M<sub>cr${ch.Mu.ref === "table" ? ",tc" : ""}</sub> = ${fmt(ch.Mu.ratio, 2)} ≥ ${r.std.ratio} · ${badge(ch.Mu)}</div>`),
+    card("σ_{ce}", "Ứng suất hữu hiệu bê tông", r.sce, "MPa", ch.sce ? `<div class="k-chk">${jpp ? "catalog JPP" : "quy định"} ${fmt(r.std.sce, 1)} MPa${r.sceUser ? " · nhập theo hồ sơ" : ""} · ${badge(ch.sce)}</div>` : r.sceUser ? '<div class="k-chk">nhập theo hồ sơ</div>' : ""),
   ].join("");
 
   $("#fig-sec").innerHTML = figureToSvg(sectionFigure(r));
@@ -428,7 +487,7 @@ $("#btn-link").addEventListener("click", async () => {
 
 $("#btn-csv").addEventListener("click", () => {
   if (!last) return;
-  const series=last.view?.series ?? [{id:"R5",points:last.r.mn.points}];
+  const series=last.view?.series ?? [{id:"TCVN7888-JIS",points:last.r.mn.points}];
   const lines=series.flatMap(s=>s.points.map(p=>
     [s.id,p.N,p.M,p.capacity,p.top,p.bottom].join(",")));
   const csv = ["case,N_kN,M_kNm,Q_kN,eps_top,eps_bottom", ...lines].join("\n");
@@ -444,7 +503,7 @@ $("#btn-pdf").addEventListener("click", async () => {
     const { reportToPdf } = await import("./render-pdf.js");
     const { lang, blocks, info, r, name } = snapshot;
     const head = [info.company, info.project].filter(Boolean).join(" · ") || blocks[0].lines[0];
-    const foot = info.pile || (snapshot.view && r.As ? "PRC D"+r.Do : "") || `${lang === "en" ? "Class" : "Cọc loại"} ${r.cls} – D${r.Do}`;
+    const foot = info.pile || (snapshot.view && r.As ? "PRC D"+r.Do : "") || (r.std?.src === "jpp" ? `${r.cls} – D${r.Do}` : `${r.kind ?? ""} ${lang === "en" ? "class" : "loại"} ${r.cls} – D${r.Do}`.trim());
     const doc = await reportToPdf(blocks, { base, header: head, footerLeft: foot, lang, standard: snapshot.view ? "TCVN 5574:2018" : "TCVN 7888:2014" });
     doc.save(name + ".pdf");
   } catch (e) {

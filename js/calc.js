@@ -11,7 +11,9 @@ import { cylinder, jis } from "./materials.js";
 import { jppEntry, jppLabel, jppClass } from "./jpp.js";
 
 export const DEFAULTS = {
-  r5N: 0, r5M: 0, customPile: "",
+  r5N: 0, r5M: 0,
+  kind: null,        // Chủng loại PC / PHC / PRC; null: suy từ mixType và số thanh thép thường
+  mixType: "std",    // "std": σcu tối thiểu theo TCVN 7888 mục 6.2; "custom": theo hồ sơ
   jpp: "",           // Cọc tham khảo trong danh mục Japan Pile (js/jpp.js); trống: theo bảng TCVN 7888
   sce_in: null,      // σce theo hồ sơ (MPa) — để trống: tính theo hao tổn Phụ lục A TCVN 7888
   cls: "A",          // Loại cọc (cấp tải) A / AB / B / C
@@ -47,6 +49,13 @@ const isNum = (v) => v !== null && v !== undefined && v !== "" && Number.isFinit
 const num = (v) => Number(v);
 
 /** Module đàn hồi theo AIJ (công thức ô I17 khi bỏ trống K17). */
+/** Chủng loại cọc PC / PHC / PRC. Trạng thái cũ không có kind: PRC khi có thép thường. */
+export function pileKind(p) {
+  if (["PC", "PHC", "PRC"].includes(p.kind)) return p.kind;
+  if (isNum(p.ns) && num(p.ns) > 0) return "PRC";
+  return (p.mixType === "custom" ? p.customPile : p.mixType) === "PC" ? "PC" : "PHC";
+}
+
 export function ecAIJ(fcu) {
   return 33500 * 1 * 0.95 * (25 / 24) ** 2 * (fcu / 60) ** (1 / 3);
 }
@@ -67,7 +76,7 @@ export function geometry(input) {
   };
 
   const pick = (user, table, label) => {
-    if (isNum(user)) return { v: num(user), src: "user" };
+    if (isNum(user)) return { v: num(user), src: num(user) === table ? "table" : "user" };
     if (table === null || table === undefined) {
       errors.push(`Bảng tra TCVN 7888 không có ${label} cho cọc loại ${cls} D${Do}: hãy nhập giá trị.`);
       return { v: NaN, src: "none" };
@@ -91,10 +100,13 @@ export function geometry(input) {
 export function calculate(input) {
   const { p, errors, cls, Do, t, Di, d, Dp, N1, dpc, src } = geometry(input);
   const jpp = jppEntry(p.jpp);
+  const kind = pileKind(p);
   const std = jpp ? {
     src: "jpp", entry: jpp, label: jppLabel(jpp),
     sce: jpp.sceCalc ?? jpp.sce, ratio: null, Mcr: jpp.Mc, Mu: jpp.Mu,
     Q: jpp.s === "PHC" ? jpp.Qu : null, Nal: jpp.Nal,
+  } : kind === "PRC" ? {
+    src: "none", sce: null, ratio: null, Mcr: null, Q: null, // TCVN 7888 không quy định cọc PRC
   } : {
     src: "tcvn",
     sce: SCE_STD[cls],
@@ -102,7 +114,7 @@ export function calculate(input) {
     Mcr: lookup(MCR_STD, cls, Do),
     Q: lookup(Q_STD, cls, Do),
   };
-  if (!jpp) std.Mu = std.Mcr === null ? null : std.ratio * std.Mcr;
+  if (!jpp) std.Mu = std.Mcr == null ? null : std.ratio * std.Mcr;
 
   // ---------------------------------------------------------------- vật liệu
   const fcu = num(p.fcu);
@@ -114,10 +126,9 @@ export function calculate(input) {
   const fpu = num(p.fpu), fpy = num(p.fpy), Ep = num(p.Ep), k = num(p.k);
 
   // Phụ lục B chọn α theo chủng loại, không suy từ cường độ của cọc PC.
-  const pileType = p.mixType === "custom" ? p.customPile : p.mixType ?? "PHC";
-  if (!Object.hasOwn(cylinder,pileType)) errors.push("Chọn chủng loại PC, PHC hoặc NPH theo hồ sơ để xác định α.");
-  else if (!(Number.isFinite(fcu) && fcu >= cylinder[pileType]))
-    errors.push(`Cọc ${pileType} cần σcu ≥ ${cylinder[pileType]} MPa theo TCVN 7888:2014.`);
+  const pileType = kind === "PC" ? "PC" : "PHC";
+  if (!(Number.isFinite(fcu) && fcu >= cylinder[pileType]))
+    errors.push(`Cọc ${kind} cần σcu ≥ ${cylinder[pileType]} MPa theo TCVN 7888:2014.`);
   if (!(p.kRa>0 && p.kMu>0 && Ec>0 && Ep>0)) errors.push("Kiểm tra hệ số điều chỉnh và mô đun đàn hồi. Các giá trị phải dương.");
 
   // ---------------------------------------------------------------- hình học
@@ -125,7 +136,7 @@ export function calculate(input) {
   const Ao = (Math.PI / 4) * (Do ** 2 - Di ** 2);
   const Ap = N1 * (Math.PI / 4) * dpc ** 2;
   // PRC (JP S-601-05, mục 2.(1)): một vòng thép thường không căng, dùng chung ô nhập với tab 5574.
-  const ns = isNum(p.ns) ? num(p.ns) : 0, ds = isNum(p.ds) ? num(p.ds) : 16;
+  const ns = kind === "PRC" && isNum(p.ns) ? num(p.ns) : 0, ds = isNum(p.ds) ? num(p.ds) : 16;
   const Dr = isNum(p.Ds) ? num(p.Ds) : Dp, rr = Dr / 2;
   const fry = [300, 345, 400].includes(num(p.grade)) ? num(p.grade) : 400, Er = 200000; // CB300-V, SD345, CB400-V
   const Ar = ns > 0 ? ns * (Math.PI / 4) * ds ** 2 : 0;
@@ -147,7 +158,7 @@ export function calculate(input) {
   const sceUser = isNum(p.sce_in) && num(p.sce_in) > 0;
   const spe = sceUser ? (num(p.sce_in) * Acr) / Ap : spt - dsr - dspsi;
   const sce = sceUser ? num(p.sce_in) : (spe * Ap) / Acr;
-  const sceDev = (sce - std.sce) / std.sce;
+  const sceDev = std.sce == null ? null : (sce - std.sce) / std.sce;
 
   // ---------------------------------------------------------------- uốn
   const Mcr = ((sbt + sce) * Ze) / 1e6 * num(p.kMcr);
@@ -173,7 +184,7 @@ export function calculate(input) {
     ns, ds, Dr, rr, fry, Er, Ar, nr, Acr, prc: Ar > 0,
     passive: Array.from({ length: Ar > 0 ? ns : 0 }, (_, i) => ({ angle: (2 * i + 1) * Math.PI / ns })),
     spi, spt, scpt, dsr, dspsi, spe, sce, sceDev, sceUser,
-    Mcr, pileType, alpha, Ral, Ras, Pmax, RalR5, Ts, I, So, phi, Qs, std,
+    Mcr, kind, pileType, alpha, Ral, Ras, Pmax, RalR5, Ts, I, So, phi, Qs, std,
     ecu: isNum(p.eps_cu) ? num(p.eps_cu) : epsCuAuto(fcu), ecuAuto: !isNum(p.eps_cu),
   };
   p.eps_cu = base.ecu; // giá trị thực dùng, để báo cáo và Excel hiển thị
@@ -186,7 +197,7 @@ export function calculate(input) {
   const mn = errors.length ? null : mnCurve(base, p);
   if (mn && (!(mn.Nmax>0 && mn.Nmin<0) ||
       mn.points.some(pt=>!Number.isFinite(pt.M) || pt.M<0)))
-    errors.push("Không xác định được nhánh nén R5. Kiểm tra tiết diện, vật liệu và ứng suất trước.");
+    errors.push("Không xác định được đường M–N. Kiểm tra tiết diện, vật liệu và ứng suất trước.");
   const Mu = mn ? mn.Mu * num(p.kMu) : NaN;
   if (mn) for (const pt of mn.points) pt.M *= num(p.kMu);
   if (mn) mn.crack = crackLine(base, mn.points);
@@ -211,14 +222,15 @@ export function calculate(input) {
   // Với cọc JPP: so với giá trị catalog, cho phép thấp hơn tới 5 % (sai khác mô hình), như σce.
   const jppOk = (x) => x >= 0.95;
   const checks = {
-    sce: { ratio: sceDev, ok: !(sceDev < -0.05) },
-    Mcr: std.Mcr === null ? null : { ratio: Mcr / std.Mcr, ok: jpp ? jppOk(Mcr / std.Mcr) : Mcr / std.Mcr >= 1 },
+    sce: sceDev == null ? null : { ratio: sceDev, ok: !(sceDev < -0.05) },
+    Mcr: std.Mcr == null ? null : { ratio: Mcr / std.Mcr, ok: jpp ? jppOk(Mcr / std.Mcr) : Mcr / std.Mcr >= 1 },
     // TCVN 7888 §6.6 và JIS A 5373 E.1: Mu ≥ k·Mcr của Bảng 1. Ngoài bảng mới dùng Mcr tính toán.
     Mu: jpp ? { ratio: Mu / std.Mu, ok: jppOk(Mu / std.Mu), ref: "jpp" }
-      : std.Mcr === null
+      : std.ratio == null ? null
+      : std.Mcr == null
       ? { ratio: Mu / Mcr, ok: Mu / Mcr >= std.ratio, ref: "calc" }
       : { ratio: Mu / std.Mcr, ok: Mu / std.Mcr >= std.ratio, ref: "table" },
-    Qs: std.Q === null ? null : { ratio: Qs / std.Q, ok: jpp ? jppOk(Qs / std.Q) : Qs / std.Q >= 1 },
+    Qs: std.Q == null ? null : { ratio: Qs / std.Q, ok: jpp ? jppOk(Qs / std.Q) : Qs / std.Q >= 1 },
     M1: { ratio: Mcr / M1, ok: Mcr / M1 > SF },
     M2: { ratio: Mcr / M2, ok: Mcr / M2 > SF },
     M3: { ratio: Mcr / M3, ok: Mcr / M3 > SF },
@@ -428,6 +440,10 @@ export const STATE_REV = 2;
  *  - rev < 2: kMcr = 0.8 là mặc định cũ, chuyển thành 1. */
 export function migrateR5(inp, rev = 1) {
   const q = { ...inp };
+  // Bản cũ: mixType PC/PHC/NPH vừa là chủng loại vừa chọn σcu; PRC khi có thép thường.
+  if (!q.kind && ("mixType" in q || "ns" in q)) q.kind = pileKind(q);
+  if (["PC", "PHC", "NPH"].includes(q.mixType)) q.mixType = "std";
+  delete q.customPile;
   if (!(rev >= 2) && q.kMcr === 0.8) q.kMcr = DEFAULTS.kMcr;
   if (!("eps_pu" in q)) {
     if (q.gms === 1.05) q.gms = DEFAULTS.gms;

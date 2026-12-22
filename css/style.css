@@ -153,7 +153,8 @@ sub, sup { font-size: 70%; }
 }
 input[readonly] { color: var(--brand); background: #edf4fc; border-color: #d1e2f3; }
 .material-alert { background: #fff6d6; padding: 7px; color: #714606; border-radius: 5px; }
-#vn-inputs label[hidden] { display: none; }
+#vn-inputs label[hidden], label[hidden] { display: none; }
+#jpp-box { grid-column: 1 / -1; }
 
 .load-intro { margin-top: 16px; color: var(--brand); }
 .load-row { display:grid; align-items:center; grid-template-columns:32px repeat(var(--columns), minmax(0,1fr)) 22px; gap:4px; margin-bottom:5px; font-size:11px; color:var(--muted); }

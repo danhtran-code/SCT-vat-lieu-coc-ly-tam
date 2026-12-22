@@ -24,7 +24,7 @@ const T = {
     kRa: (k) => `hệ số điều chỉnh R_{al} = ${k}.`,
     pmax: "Theo TCVN 7888:2014, sức chịu tải làm việc thực tế tối đa của cọc khi đưa vào thi công không vượt quá 80 % sức chịu tải làm việc ngắn hạn theo vật liệu cọc:",
     s22: "Khả năng chịu kéo",
-    s22p: "Bảng R5 lấy mốc kéo Ts khi lực kéo triệt tiêu lực nén trước hữu hiệu.",
+    s22p: "Mốc kéo Ts là lực kéo triệt tiêu lực nén trước hữu hiệu.",
     s3: "TÍNH TOÁN KHẢ NĂNG CHỊU CẮT CỦA CỌC",
     s3p: "Khả năng chịu cắt của cọc xác định theo công thức của Hiệp hội Bê tông Nhật Bản:",
     I: "I là moment quán tính của tiết diện cọc:",
@@ -73,7 +73,7 @@ const T = {
     appHead: ["TT", "Thông số", "Ký hiệu", "Đơn vị", "Giá trị", "Kiểm tra"],
     coefs: "Hệ số tính toán", stds: "Giá trị quy định theo TCVN 7888:2014",
     srcNote: "Ghi chú: giá trị t, D_{p}, N_{1}, Ø_{pc} lấy theo bảng thông số cọc điển hình TCVN 7888:2014 trừ khi người dùng nhập khác.",
-    prc: (ns, ds, Dr, fy) => `Cọc PRC: thêm ${ns} thanh thép thường Ø${ds} trên vòng D_{r} = ${Dr} mm, σ_{ry} = ${fy} MPa, E_{r} = 200000 MPa. Cách tính theo JP S-601-05 (Japan Pile) mục 2: ứng suất trước dùng tiết diện quy đổi có thép thường A_{c,r} = A_{c} + n_{r}A_{r} (n_{r} = E_{r}/E_{c}); I_{e}, A_{e} cộng thêm (n_{r} − 1)A_{r}; M–N cực hạn có thép thường đàn – dẻo lý tưởng (Hình 3). TCVN 7888 không quy định cọc PRC: so sánh với Bảng 1, Bảng 5 (cọc PHC cùng loại) chỉ để tham khảo. R_{al}, R_{as} theo Phụ lục B không kể thép thường. JP S-601-05 dùng σ_{bt} = 6,0 MPa cho phần PRC; kiểm tra lại hệ số σ_{bt}/σ_{cu}.`,
+    prc: (ns, ds, Dr, fy) => `Cọc PRC: thêm ${ns} thanh thép thường Ø${ds} trên vòng D_{r} = ${Dr} mm, σ_{ry} = ${fy} MPa, E_{r} = 200000 MPa. Cách tính theo JP S-601-05 (Japan Pile) mục 2: ứng suất trước dùng tiết diện quy đổi có thép thường A_{c,r} = A_{c} + n_{r}A_{r} (n_{r} = E_{r}/E_{c}); I_{e}, A_{e} cộng thêm (n_{r} − 1)A_{r}; M–N cực hạn có thép thường đàn – dẻo lý tưởng (Hình 3). R_{al}, R_{as} theo Phụ lục B TCVN 7888 không kể thép thường.`,
   },
   en: {
     title1: "BEARING CAPACITY OF SPUN PRESTRESSED CONCRETE PILE BY MATERIAL",
@@ -94,7 +94,7 @@ const T = {
     kRa: (k) => `adjustment factor for R_{al} = ${k}.`,
     pmax: "According to TCVN 7888:2014, the maximum working load of the pile during construction shall not exceed 80 % of the short-term axial capacity governed by the pile material:",
     s22: "Tensile capacity",
-    s22p: "Ts denotes the axial load cancelling effective prestress in R5.",
+    s22p: "Ts denotes the axial load cancelling the effective prestress.",
     s3: "CALCULATION OF PILE SHEAR CAPACITY",
     s3p: "The shear capacity of the pile is determined according to the formula of the Japan Concrete Institute:",
     I: "I is the moment of inertia of the pile section:",
@@ -143,7 +143,7 @@ const T = {
     appHead: ["No.", "Parameters", "Symbol", "Unit", "Value", "Check"],
     coefs: "Calculation factors", stds: "Specified values according to TCVN 7888:2014",
     srcNote: "Note: t, D_{p}, N_{1}, Ø_{pc} are taken from the typical pile table of TCVN 7888:2014 unless entered by the user.",
-    prc: (ns, ds, Dr, fy) => `PRC pile: ${ns} non-prestressed deformed bars Ø${ds} on D_{r} = ${Dr} mm, σ_{ry} = ${fy} MPa, E_{r} = 200000 MPa. Method per JP S-601-05 (Japan Pile) section 2: prestress uses the transformed area with deformed bars A_{c,r} = A_{c} + n_{r}A_{r} (n_{r} = E_{r}/E_{c}); I_{e}, A_{e} include (n_{r} − 1)A_{r}; the ultimate M–N includes the deformed bars as elastic–perfectly plastic (Fig. 3). TCVN 7888 has no provision for PRC piles: comparison with Tables 1 and 5 (PHC of the same class) is for reference only. R_{al}, R_{as} per Annex B ignore the deformed bars. JP S-601-05 uses σ_{bt} = 6.0 MPa for the PRC part; check the ratio σ_{bt}/σ_{cu}.`,
+    prc: (ns, ds, Dr, fy) => `PRC pile: ${ns} non-prestressed deformed bars Ø${ds} on D_{r} = ${Dr} mm, σ_{ry} = ${fy} MPa, E_{r} = 200000 MPa. Method per JP S-601-05 (Japan Pile) section 2: prestress uses the transformed area with deformed bars A_{c,r} = A_{c} + n_{r}A_{r} (n_{r} = E_{r}/E_{c}); I_{e}, A_{e} include (n_{r} − 1)A_{r}; the ultimate M–N includes the deformed bars as elastic–perfectly plastic (Fig. 3). R_{al}, R_{as} per Annex B of TCVN 7888 ignore the deformed bars.`,
   },
 };
 
@@ -178,9 +178,9 @@ export function r5Tension(r,lang="vi") {
     lines.push({t:"table",head:["N (kN)","|M| (kN·m)","Mu (kN·m)","N–M","Ts"],cols:[28,30,30,40,35],align:["r","r","r","c","c"],
       rows:[{cells:[fmt(d.N),fmt(d.M),fmt(d.limit),label,axial]}]});
   }
-  const series={id:"R5",color:"#075586",points:r.mn.points.filter(pt=>pt.N<=0),
+  const series={id:"M–N",color:"#075586",points:r.mn.points.filter(pt=>pt.N<=0),
     demands:d?.N<0?[{...d,code:"N–M"}]:[],signLabel:en?"N < 0 tension":"N < 0 kéo"};
-  lines.push({t:"fig",fig:interaction([series]),width:140,caption:en?"R5 · Tensile branch":"R5 · Miền kéo và kéo lệch tâm"});
+  lines.push({t:"fig",fig:interaction([series]),width:140,caption:en?"Tensile and eccentric tension branch":"Miền kéo và kéo lệch tâm"});
   return lines;
 }
 
@@ -190,7 +190,7 @@ export function r5Tension(r,lang="vi") {
 const N = {
   vi: {
     s1: "CƠ SỞ LÝ THUYẾT",
-    s1p: (prc, jpp) => `Cọc bê tông ly tâm ứng lực trước tính theo TCVN 7888:2014 (Phụ lục A, B, mục 6.6). Moment uốn cực hạn và quan hệ M–N tính theo cách của JIS A 5373 Phụ lục E và sổ tay COPITA.${prc ? " Cọc PRC (có thép thường không căng) bổ sung theo JP S-601-05 của Japan Pile." : ""}${jpp ? " Giá trị so sánh lấy theo catalog Japan Pile (JPP)." : ""} Ký hiệu và đơn vị: mm, MPa, kN, kNm; N dương là nén.`,
+    s1p: (prc, jpp) => `Cọc bê tông ly tâm ứng lực trước tính theo TCVN 7888:2014 (Phụ lục A, B). Moment uốn cực hạn và quan hệ M–N tính theo cách của JIS A 5373 Phụ lục E và sổ tay COPITA.${prc ? " Cọc PRC (có thép thường không căng) bổ sung theo JP S-601-05 của Japan Pile." : ""}${jpp ? " Cấu tạo và vật liệu lấy theo catalog Japan Pile (JPP)." : ""} Ký hiệu và đơn vị: mm, MPa, kN, kNm; N dương là nén.`,
     t11: "Đặc trưng tiết diện",
     t12: "Ứng suất trước hữu hiệu (TCVN 7888, Phụ lục A)",
     t12user: "Báo cáo dùng σ_{ce} theo hồ sơ (người dùng nhập) thay cho kết quả hao tổn; σ_{pe} suy ngược: σ_{pe} = σ_{ce}·A_{c}'/A_{p}. Các đại lượng hao tổn chỉ để tham khảo.",
@@ -226,7 +226,7 @@ const N = {
     s3: "KẾT QUẢ TÍNH TOÁN",
     r31: "Đặc trưng tiết diện",
     r32: "Ứng suất trước và hao tổn",
-    r33: "Khả năng chịu lực và kiểm tra",
+    r33: "Khả năng chịu lực",
     r33head: ["TT", "Đại lượng", "Ký hiệu", "Đơn vị", "Giá trị", "Yêu cầu", "Tỷ số", "Đánh giá"],
     r34: "Biểu đồ tương tác M–N",
     crHead: ["Đại lượng", "Ký hiệu", "Giá trị"],
@@ -243,7 +243,7 @@ const N = {
   },
   en: {
     s1: "THEORETICAL BASIS",
-    s1p: (prc, jpp) => `Spun prestressed concrete piles are calculated to TCVN 7888:2014 (Annexes A, B, clause 6.6). The ultimate moment and the M–N relation follow JIS A 5373 Annex E and the COPITA manual.${prc ? " PRC piles (with non-prestressed deformed bars) follow JP S-601-05 of Japan Pile." : ""}${jpp ? " Reference values are taken from the Japan Pile (JPP) catalogue." : ""} Units: mm, MPa, kN, kNm; positive N is compression.`,
+    s1p: (prc, jpp) => `Spun prestressed concrete piles are calculated to TCVN 7888:2014 (Annexes A, B). The ultimate moment and the M–N relation follow JIS A 5373 Annex E and the COPITA manual.${prc ? " PRC piles (with non-prestressed deformed bars) follow JP S-601-05 of Japan Pile." : ""}${jpp ? " Geometry and materials are taken from the Japan Pile (JPP) catalogue." : ""} Units: mm, MPa, kN, kNm; positive N is compression.`,
     t11: "Section properties",
     t12: "Effective prestress (TCVN 7888, Annex A)",
     t12user: "The report uses the effective prestress σ_{ce} entered by the user instead of the loss calculation; σ_{pe} is back-calculated: σ_{pe} = σ_{ce}·A_{c}'/A_{p}. Losses are shown for reference only.",
@@ -279,7 +279,7 @@ const N = {
     s3: "CALCULATION RESULTS",
     r31: "Section properties",
     r32: "Prestress and losses",
-    r33: "Capacities and checks",
+    r33: "Capacities",
     r33head: ["No.", "Quantity", "Symbol", "Unit", "Value", "Requirement", "Ratio", "Assessment"],
     r34: "M–N interaction diagram",
     crHead: ["Quantity", "Symbol", "Value"],
@@ -415,8 +415,6 @@ export function buildReport(r, info, lang = "vi") {
   ] });
   B.push({ t: "li", s: M.t17w });
 
-  B.push({ t: "h2", s: `1.8. ${M.t18}` });
-  for (const c of jpp ? M.critJ(r.std.label) : M.critT(r.cls)) B.push({ t: "li", s: c });
 
   // 2. Thông số đầu vào --------------------------------------------------
   B.push({ t: "pagebreak" });
@@ -438,9 +436,6 @@ export function buildReport(r, info, lang = "vi") {
   if (r.sceUser) coefRows.push({ cells: [String(coefRows.length + 1), M.s2user, "σ_{ce}", "MPa", f(r.sce, 2)] });
   B.push(tabTitle(M.s2coef));
   B.push({ t: "table", cols: HEAD5, align: ["c", "l", "c", "c", "r"], head: L.th, rows: coefRows, small: true });
-  B.push(tabTitle(M.s2ref(jpp)));
-  B.push({ t: "table", cols: [12, 88, 22, 22, 31], align: ["c", "l", "c", "c", "r"], head: L.th,
-    rows: refRows(r, lang).map((x, i) => ({ cells: [String(i + 1), ...x] })), small: true });
 
   // 3. Kết quả -----------------------------------------------------------
   B.push({ t: "pagebreak" });
@@ -455,21 +450,17 @@ export function buildReport(r, info, lang = "vi") {
   if (r.sceUser) B.push({ t: "note", s: M.t12user.replace(/A_\{c\}'/g, AC) });
 
   B.push({ t: "h2", s: `3.3. ${M.r33}` });
-  const ch = r.checks, s = r.std, ok = (c) => (c ? (c.ok ? L.ok : L.nok) : M.none);
-  const ratio = (c, d = 2) => (c ? f(c.ratio, d) : M.none);
-  const muReq = jpp ? M.req.sce(f(s.Mu, 1)) : ch.Mu.ref === "table" ? `≥ ${s.ratio} × ${f(s.Mcr, 1)}` : `≥ ${s.ratio} × M_{cr}`;
   const capRows = [
-    [L.res[1], "R_{al}", "kN", f(r.Ral, 1), jpp ? `N_{al} = ${f(s.Nal, 0)}` : M.none, jpp ? f(r.Ral / s.Nal, 2) : M.none, M.none],
-    [L.res[0], "R_{as}", "kN", f(r.Ras, 1), M.none, M.none, M.none],
-    [L.res[2], "P_{max}", "kN", f(r.Pmax, 1), M.none, M.none, M.none],
-    [L.res[3], "T_{s}", "kN", f(r.Ts, 1), M.none, M.none, M.none],
-    [lang === "en" ? "Effective prestress" : "Ứng suất hữu hiệu", "σ_{ce}", "MPa", f(r.sce, 2), M.req.sce(f(s.sce, 1)), pct(ch.sce.ratio), ok(ch.sce)],
-    [L.res[4], "Q_{s}", "kN", f(r.Qs, 1), s.Q == null ? M.none : jpp ? M.req.sce(f(s.Q, 0)) : M.req.ge(f(s.Q, 1)), ratio(ch.Qs), ok(ch.Qs)],
-    [L.res[5], "M_{cr}", "kNm", f(r.Mcr, 1), s.Mcr == null ? M.none : jpp ? M.req.sce(f(s.Mcr, 1)) : M.req.ge(f(s.Mcr, 1)), ratio(ch.Mcr), ok(ch.Mcr)],
-    [L.res[6], "M_{u}", "kNm", f(r.Mu, 1), muReq, ratio(ch.Mu), ok(ch.Mu)],
+    [L.res[1], "R_{al}", "kN", f(r.Ral, 1)],
+    [L.res[0], "R_{as}", "kN", f(r.Ras, 1)],
+    [L.res[2], "P_{max}", "kN", f(r.Pmax, 1)],
+    [L.res[3], "T_{s}", "kN", f(r.Ts, 1)],
+    [L.res[4], "Q_{s}", "kN", f(r.Qs, 1)],
+    [L.res[5], "M_{cr}", "kNm", f(r.Mcr, 1)],
+    [L.res[6], "M_{u}", "kNm", f(r.Mu, 1)],
   ];
-  B.push({ t: "table", cols: [9, 50, 16, 13, 20, 30, 16, 26], align: ["c", "l", "c", "c", "r", "c", "r", "c"], head: M.r33head,
-    rows: capRows.map((x, i) => ({ cells: [String(i + 1), ...x] })), small: true });
+  B.push({ t: "table", cols: HEAD5, align: ["c", "l", "c", "c", "r"], head: L.th,
+    rows: capRows.map((x, i) => ({ cells: [String(i + 1), ...x] })), keep: true });
 
   B.push({ t: "h2", s: `3.4. ${M.r34}` });
   B.push({ t: "fig", fig: mnFigure(r, lang), caption: figCap(L.figMN.replace(/^(Hình|Figure) 2\. /, "")), width: 165 });
@@ -498,38 +489,19 @@ export function buildReport(r, info, lang = "vi") {
   }));
   B.push({ t: "table", cols: [78, 24, 24, 49], align: ["l", "r", "r", "l"], head: L.trHead, rows: trRows });
 
-  if (jpp) {
-    const e = s.entry;
-    B.push({ t: "h2", s: `3.6. ${M.r36}` });
-    B.push({ t: "p", s: `**${s.label}**` });
-    const c = M.cmp, q = (a, b, d = 1) => [f(a, d), f(b, d), b ? f(a / b, 3) : M.none];
-    const rows = [
-      [c.sce, "σ_{ce}", "MPa", ...q(r.sce, s.sce, 2)],
-      [c.Ie, "I_{e}", "mm⁴", E(r.Ie), E(e.Ie), f(r.Ie / e.Ie, 3)],
-      [c.Ze, "Z_{e}", "mm³", E(r.Ze), E(e.Ze), f(r.Ze / e.Ze, 3)],
-      [c.Mcr, "M_{cr} / M_{c}", "kNm", ...q(r.Mcr, e.Mc)],
-      [c.Mu, "M_{u}", "kNm", ...q(r.Mu, e.Mu)],
-      ...(e.s === "PHC" ? [[c.Qs, "Q_{s} / Q_{u}", "kN", ...q(r.Qs, e.Qu)]] : []),
-      [c.Nal, "R_{al} / N_{al}", "kN", ...q(r.Ral, e.Nal, 0)],
-    ];
-    B.push({ t: "table", cols: [62, 26, 14, 26, 26, 20], align: ["l", "c", "c", "r", "r", "r"], head: M.cmpHead, rows: rows.map((cells) => ({ cells })), small: true });
-    B.push({ t: "note", s: M.cmpNote });
-  }
-
   // 4. Kết luận ----------------------------------------------------------
   B.push({ t: "h1", s: `4. ${M.s4}`, minSpace: 85 });
   B.push({ t: "p", s: M.s4p });
-  const note = (k) => (r.checks[k] ? (r.checks[k].ok ? L.ok : L.nok) : "");
   const res = [
-    ["R_{as}", "kN", r.Ras, ""],
-    ["R_{al}", "kN", r.Ral, ""],
-    ["P_{max}", "kN", r.Pmax, ""],
-    ["T_{s}", "kN", r.Ts, ""],
-    ["Q_{s}", "kN", r.Qs, note("Qs")],
-    ["M_{cr}", "kNm", r.Mcr, note("Mcr")],
-    ["M_{u}", "kNm", r.Mu, note("Mu")],
-  ].map((x, i) => ({ cells: [String(i + 1), L.res[i], x[0], x[1], f(x[2], 1), x[3]] }));
-  B.push({ t: "table", cols: [12, 70, 20, 16, 27, 30], align: ["c", "l", "c", "c", "r", "c"], head: L.resHead, rows: res, summary: true, keep: true });
+    ["R_{as}", "kN", r.Ras],
+    ["R_{al}", "kN", r.Ral],
+    ["P_{max}", "kN", r.Pmax],
+    ["T_{s}", "kN", r.Ts],
+    ["Q_{s}", "kN", r.Qs],
+    ["M_{cr}", "kNm", r.Mcr],
+    ["M_{u}", "kNm", r.Mu],
+  ].map((x, i) => ({ cells: [String(i + 1), L.res[i], x[0], x[1], f(x[2], 1)] }));
+  B.push({ t: "table", cols: [12, 90, 22, 22, 29], align: ["c", "l", "c", "c", "r"], head: L.th, rows: res, summary: true, keep: true });
   const bad = ["M1", "M2", "M3"].filter((k) => !r.checks[k].ok);
   if (bad.length) B.push({ t: "note", s: (lang === "en" ? "Lifting/stacking not satisfied: " : "Cẩu lắp/xếp cọc không đảm bảo: ") + bad.map((k) => `${k} (K = ${f(r.checks[k].ratio, 2)} < ${r.SF})`).join(", ") + "." });
   return B;

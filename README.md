@@ -1,18 +1,18 @@
 # Sức chịu tải vật liệu cọc bê tông ly tâm
 
-Mở `index.html` qua máy chủ HTTP. Chọn tab **TCVN 7888:2014 · JIS** để tính theo bảng R5 hoặc **TCVN 5574:2018** để kiểm tra nén và uốn. Hai tab dùng chung cấu tạo cọc và thông tin báo cáo. Ứng dụng lưu dữ liệu trên trình duyệt. Liên kết chia sẻ chứa số liệu cả hai phương pháp và thông tin dự án.
+Mở `index.html` qua máy chủ HTTP. Chọn tab **TCVN 7888:2014 · JIS** để tính theo TCVN 7888 và JIS A 5373 (JP S-601-05 cho PRC) hoặc **TCVN 5574:2018** để kiểm tra nén và uốn. Hai tab dùng chung cấu tạo cọc và thông tin báo cáo. Ứng dụng lưu dữ liệu trên trình duyệt. Liên kết chia sẻ chứa số liệu cả hai phương pháp và thông tin dự án.
 
 ## Cách nhập lực kéo
 
 Ví dụ cọc chịu kéo 200 kN và mô men 30 kN·m, nhập N = −200 và |M| = 30. Dùng dấu trừ trên bàn phím. Chỉ N có dấu. Để kiểm tra kéo đúng tâm, nhập |M| = 0. Giá trị sức kéo T được trình bày theo độ lớn dương.
 
-- Tab 7888 · JIS có một điểm kiểm tra N–M riêng theo mô hình Excel R5. Theo dõi cả kết quả so với đường bao và mốc mất nén trước Ts. Không lấy giới hạn thép làm tải kéo cho phép của cọc.
+- Tab 7888 · JIS có một điểm kiểm tra N–M riêng theo đường M–N JIS. Theo dõi cả kết quả so với đường bao và mốc mất nén trước Ts. Không lấy giới hạn thép làm tải kéo cho phép của cọc.
 - Tab 5574 nhận N âm cho cả TTGH I, TTGH II, tải ngắn hạn và dài hạn. Biểu đồ có phần phóng to miền kéo. Kiểm tra riêng các mốc kéo đúng tâm (52), (165) và xem [phạm vi áp dụng](SO-SANH.md#miền-chịu-kéo).
 - Kiểm tra riêng neo thép, nối cọc, đầu cọc và sức kháng nhổ của nền. Đường bao vật liệu chưa kiểm tra các điều kiện này.
 
 ## Cọc PRC
 
-Đặt số thanh thường bằng 0 cho PHC. Với PRC, nhập một vòng thép thường có đủ neo ở tiết diện xét. Để trống đường kính vòng nếu cùng vòng PC. Chọn thanh ở đỉnh theo hướng uốn thực tế. Hình vẽ dùng màu cam cho thép thường. Không tự cộng thép gia cường đầu cọc cho cả thân. Ô thép thường dùng chung cho hai tab. Tab TCVN 7888 · JIS tính PRC theo JP S-601-05 (Japan Pile): ứng suất trước dùng tiết diện quy đổi A_c,r = A_c + n_r·A_r, I_e và A_e cộng (n_r − 1)·A_r, M–N cực hạn có thép thường đàn – dẻo lý tưởng σry (300, 345 hoặc 400 MPa theo mác CB300-V, SD345, CB400-V), quy đổi thành ống mỏng nên không phụ thuộc hướng uốn. Đối chiếu ví dụ PRC D400 của file MNQ-PRC-Pile-JPP: lệch M–N ≤ 0,22 % khi dùng cùng σ thép thường (file Nhật lấy σru = 570 MPa cho CB400-V; app theo Hình 3 JP S-601-05 dùng giới hạn chảy). TCVN 7888 không quy định PRC: so với Bảng 1, Bảng 5 chỉ để tham khảo; R_al theo Phụ lục B không kể thép thường; JP dùng σbt = 6,0 MPa cho phần PRC.
+Chọn chủng loại **PRC** thì mới hiện nhóm thép thường; PC và PHC không tính thép thường. Với PRC, nhập một vòng thép thường có đủ neo ở tiết diện xét. Để trống đường kính vòng nếu cùng vòng PC. Chọn thanh ở đỉnh theo hướng uốn thực tế. Hình vẽ dùng màu cam cho thép thường. Không tự cộng thép gia cường đầu cọc cho cả thân. Ô thép thường dùng chung cho hai tab. Tab TCVN 7888 · JIS tính PRC theo JP S-601-05 (Japan Pile): ứng suất trước dùng tiết diện quy đổi A_c,r = A_c + n_r·A_r, I_e và A_e cộng (n_r − 1)·A_r, M–N cực hạn có thép thường đàn – dẻo lý tưởng σry (300, 345 hoặc 400 MPa theo mác CB300-V, SD345, CB400-V), quy đổi thành ống mỏng nên không phụ thuộc hướng uốn. Đối chiếu ví dụ PRC D400 của file MNQ-PRC-Pile-JPP: lệch M–N ≤ 0,22 % khi dùng cùng σ thép thường (file Nhật lấy σru = 570 MPa cho CB400-V; app theo Hình 3 JP S-601-05 dùng giới hạn chảy). TCVN 7888 không quy định PRC nên app không so sánh với Bảng 1; R_al theo Phụ lục B không kể thép thường.
 
 Nút nạp PRC D1100 thay 22 trong 44 thanh PC bằng 22Ø16 CB400-V chạy suốt thân. Còn 22 PC Ø12,6 xen kẽ RC trên vòng Ø980. Thao tác đặt lại dữ liệu tab 5574 và hình học chung, đưa toàn bộ tải về 0. Cốt gia cường cục bộ đầu cọc không được tính ở giữa thân.
 
@@ -20,7 +20,7 @@ Nút nạp PRC D1100 thay 22 trong 44 thanh PC bằng 22Ø16 CB400-V chạy su�
 
 ## Danh mục cọc tham khảo JPP
 
-Ô **Danh mục tham khảo** (tab TCVN 7888 · JIS) liệt kê các cọc của catalog Japan Pile cùng đường kính đang chọn: JP-PHC/ST (JIS A 5373; Fc 85/105/123; loại A, B, C, AH, BH, CH; thành chuẩn, dày, siêu dày; D300–1200) và phần PRC của JP-CPRC (Fc 85/105; loại I–VI; D300–1000). Tổng cộng 301 cọc. Chọn một cọc để điền hình học, thép PC và thép thường, Fc, σce theo catalog. Muốn sửa tiếp thì nhập đè vào các ô. Các hệ số đã chọn để tính lại khớp catalog:
+Ô **Cọc chuẩn** (tab TCVN 7888 · JIS) liệt kê các cọc của catalog Japan Pile cùng đường kính đang chọn: JP-PHC/ST (JIS A 5373; Fc 85/105/123; loại A, B, C, AH, BH, CH; thành chuẩn, dày, siêu dày; D300–1200) và phần PRC của JP-CPRC (Fc 85/105; loại I–VI; D300–1000). Tổng cộng 301 cọc. Chọn một cọc để điền hình học, thép PC và thép thường, Fc, σce theo catalog. Muốn sửa tiếp thì nhập đè vào các ô. Các hệ số đã chọn để tính lại khớp catalog:
 
 - σbt = 7,5 MPa (JP-PHC) và 6,5 MPa (JP-CPRC), suy ra từ Mc = (σbt + σce)·Ze;
 - kt = 5,5/Fc: Qu của JP-PHC ứng với σt' = 5,5 MPa (Qal, Qas ứng với 2,4 và 3,6 MPa);
@@ -29,7 +29,7 @@ Nút nạp PRC D1100 thay 22 trong 44 thanh PC bằng 22Ø16 CB400-V chạy su�
 - catalog JP-CPRC không ghi PCD: lấy PCD của JP-PHC cùng D, đường kính vòng thép thường Dr suy ngược từ Ie;
 - thép thường JP-CPRC dùng SD345 (σry = 345 MPa; tab 5574 quy đổi Rs = 300 MPa).
 
-Khi chọn cọc JPP, kiểm tra Mcr, Mu và Qs (chỉ JP-PHC) so với giá trị catalog: đạt khi tỷ số ≥ 0,95 (sai số 5 %). σce vẫn không được thấp hơn quá 5 %. Ral của app theo TCVN 7888 Phụ lục B, khác Nal của catalog (Nal = (σca − σce)·Ae), nên chỉ để đối chiếu. Kết quả với toàn bộ 301 cọc: Mcr/Mc = 0,986–1,022, Mu/Mu catalog = 0,964–1,018, Qs/Qu = 0,982–1,005.
+Khi chọn cọc JPP, trên web so sánh Mcr, Mu và Qs (chỉ JP-PHC) so với giá trị catalog: đạt khi tỷ số ≥ 0,95 (sai số 5 %). σce vẫn không được thấp hơn quá 5 %. Ral của app theo TCVN 7888 Phụ lục B, khác Nal của catalog (Nal = (σca − σce)·Ae), nên chỉ để đối chiếu. Kết quả với toàn bộ 301 cọc: Mcr/Mc = 0,986–1,022, Mu/Mu catalog = 0,964–1,018, Qs/Qu = 0,982–1,005.
 
 Dữ liệu ở `js/jpp-data.js`, trích từ hai file PDF catalog (không đưa lên repo) bằng:
 
@@ -39,7 +39,7 @@ uv run --no-project --with pymupdf python -I tools/extract_jpp.py Ref/JP-PHC_ST.
 
 ## Thuyết minh PDF
 
-Thuyết minh trình bày theo thứ tự: **1. Cơ sở lý thuyết** (chỉ công thức), **2. Thông số đầu vào** (hình tiết diện, bảng hình học – vật liệu, bảng hệ số, bảng giá trị tham chiếu TCVN 7888 hoặc catalog JPP), **3. Kết quả** (bảng đặc trưng tiết diện, ứng suất trước, bảng sức chịu tải có cột yêu cầu – tỷ số – đánh giá, biểu đồ và bảng M–N, cẩu lắp, so sánh với catalog JPP), **4. Kết luận**. Bảng diễn giải từng ô công thức chỉ hiện trên web.
+Thuyết minh trình bày theo thứ tự: **1. Cơ sở lý thuyết** (chỉ công thức), **2. Thông số đầu vào** (hình tiết diện, bảng hình học – vật liệu, bảng hệ số, bảng giá trị tham chiếu TCVN 7888 hoặc catalog JPP), **3. Kết quả** (bảng đặc trưng tiết diện, ứng suất trước, bảng sức chịu tải có cột yêu cầu – tỷ số – đánh giá, biểu đồ và bảng M–N, cẩu lắp, so sánh với catalog JPP), **4. Kết luận**. Thuyết minh chỉ trình bày kết quả tính. Đánh giá chỉ có ở mục cẩu lắp, vận chuyển và ở điểm nội lực N–M khi người dùng nhập. Các so sánh với TCVN 7888 Bảng 1 hay catalog JPP (Mcr, Mu, Qs, σce) chỉ hiện trên web để xem, cùng bảng diễn giải từng ô công thức.
 
 ## Tab TCVN 5574:2018
 
@@ -94,9 +94,11 @@ File Excel gốc so với Mcr tính toán đã nhân 0,8, có thể cho kết qu
 
 ## Cách dùng
 
-1. Chọn loại cọc (A, AB, B, C) và đường kính, hoặc chọn một cọc trong danh mục JPP. Chiều dày thành, Dp, số thanh và đường kính thép
-   để trống thì lấy theo bảng thông số cọc điển hình TCVN 7888; nhập số để thay đổi.
-2. Chọn PC, PHC hoặc NPH để lấy cường độ tối thiểu theo TCVN 7888 mục 6.2. Chọn thép JIS theo Bảng 4 JIS G 3137 hoặc nhập theo hồ sơ.
+1. Chọn chủng loại (PC, PHC, PRC), đường kính và loại cọc. App tự điền cấu tạo theo cọc chuẩn:
+   PC, PHC theo bảng thông số cọc điển hình TCVN 7888 (loại A, AB, B, C) hoặc một cọc JP-PHC/ST;
+   PRC theo catalog JP-CPRC (D300–1000; ngoài khoảng này lấy thép PC theo TCVN 7888 và nhập thép thường).
+   Sửa từng ô nếu cần.
+2. Cường độ bê tông mặc định là giá trị tối thiểu theo TCVN 7888 mục 6.2 (PC 60, PHC/PRC 80 MPa); chọn "Nhập theo hồ sơ" để nhập khác. Chọn thép JIS theo Bảng 4 JIS G 3137 hoặc nhập theo hồ sơ.
 3. Chọn ngôn ngữ báo cáo, bấm **Xuất PDF** hoặc **Xuất Excel**.
 4. **Sao chép liên kết** tạo đường dẫn chứa số liệu đang nhập để gửi cho người khác.
 

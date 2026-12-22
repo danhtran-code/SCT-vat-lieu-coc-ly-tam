@@ -10,7 +10,8 @@ export const GROUPS = [
   {
     vi: "Cấu tạo cọc", en: "Pile properties",
     rows: [
-      { key: "cls", vi: "Loại cọc", en: "Type of pile", sym: "", unit: "", dec: null },
+      { key: "kind", vi: "Chủng loại cọc", en: "Pile type", sym: "", unit: "", dec: null },
+      { key: "cls", vi: "Loại cọc (cấp tải)", en: "Pile class", sym: "", unit: "", dec: null },
       { key: "Do", vi: "Đường kính cọc", en: "Outer diameter", sym: "D_{o}", unit: "mm", dec: 0 },
       { key: "t", vi: "Chiều dày thành cọc", en: "Wall thickness", sym: "t", unit: "mm", dec: 0 },
       { key: "Di", vi: "Đường kính trong của cọc", en: "Inner diameter", sym: "D_{i}", unit: "mm", dec: 0, xl: "{Do}-2*{t}" },

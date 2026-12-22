@@ -171,11 +171,25 @@ for (const cls of CLASSES) for (const Do of DIAMETERS) {
   console.log(`JPP ${JPP.length} cọc: Mcr/Mc ${span.Mcr.map((v) => v.toFixed(3)).join("–")}, Mu/Mu ${span.Mu.map((v) => v.toFixed(3)).join("–")}, Qs/Qu ${span.Qs.map((v) => v.toFixed(3)).join("–")}`);
   for (const e of [JPP[0], JPP.find((x) => x.s === "CPRC" && x.D === 800)]) for (const lang of ["vi", "en"]) {
     const html = reportToHtml(buildReport(calculate({ cls: "A", ...jppInputs(e), jpp: jppId(e) }), {}, lang));
-    if (/NaN|undefined|Infinity/.test(html) || !html.includes("JPP")) { fail++; console.log("SAI  báo cáo JPP", jppId(e), lang); }
+    if (/NaN|undefined|Infinity/.test(html) || !html.includes("JP-")) { fail++; console.log("SAI  báo cáo JPP", jppId(e), lang); }
   }
   // σce theo hồ sơ: σpe suy ngược, Ts theo σce nhập
   const u = calculate({ Do: 400, cls: "A", sce_in: 5 });
   if (!(u.sceUser && u.sce === 5 && Math.abs(u.spe * u.Ap / u.Acr - 5) < 1e-12 && Math.abs(u.Ts - 5 * u.Acr / 1000) < 1e-9)) { fail++; console.log("SAI  σce theo hồ sơ"); }
+
+  // Chủng loại cọc: thép thường chỉ tính với PRC; PRC ngoài catalog không có giá trị quy định để so sánh.
+  const phc = calculate({ Do: 600, cls: "A", kind: "PHC", ns: 8, ds: 16 });
+  const prc = calculate({ Do: 1100, cls: "A", kind: "PRC", ns: 8, ds: 16 });
+  const pc = calculate({ Do: 400, cls: "A", kind: "PC", mixType: "std", fcu: 60 });
+  if (phc.prc || phc.Ar !== 0 || !prc.prc || prc.errors.length || prc.std.src !== "none" || prc.checks.Mcr || prc.checks.Mu || prc.checks.sce || pc.alpha !== 4 || pc.errors.length)
+    { fail++; console.log("SAI  chủng loại cọc", phc.Ar, prc.errors, prc.std.src, pc.alpha, pc.errors); }
+  const mig = migrateR5({ mixType: "PC" }), mig2 = migrateR5({ mixType: "custom", customPile: "NPH", ns: 6 });
+  if (mig.kind !== "PC" || mig.mixType !== "std" || mig2.kind !== "PRC" || mig2.mixType !== "custom" || "customPile" in mig2) { fail++; console.log("SAI  chuyển trạng thái cũ", mig, mig2); }
+  // Thuyết minh chỉ trình bày kết quả; đánh giá chỉ còn ở cẩu lắp và nội lực người dùng nhập.
+  for (const q of [calculate({ Do: 400, cls: "A" }), prc, calculate({ cls: "A", ...jppInputs(JPP[0]), jpp: jppId(JPP[0]) })]) {
+    const html = reportToHtml(buildReport(q, {}, "vi"));
+    if (/NaN|undefined|Infinity|Tiêu chí|Thỏa mãn|Không thỏa|Tỷ số|catalog JPP|R5/.test(html)) { fail++; console.log("SAI  thuyết minh còn đánh giá", q.cls, q.Do, html.match(/Tiêu chí|Thỏa mãn|Không thỏa|Tỷ số|catalog JPP|R5|NaN|undefined/g)); }
+  }
 }
 
 console.log(fail ? `${fail} lỗi` : "Khớp Excel và bảng JIS ✔");
