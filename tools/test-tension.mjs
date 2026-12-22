@@ -69,7 +69,12 @@ for(let j=0;j<=100;j++) {
 }
 console.log("R5, PHC, PRC · axial tension, bending, shear and cracking OK");
 
-const axial=calculate5574({NS:-300,MS:0,wS:0,ND:-250,MD:0,wD:.1});
+// (165) kể P như ngoại lực (9.3.1.4) nên gần trùng mốc nứt phi tuyến; giữa hai mốc thì báo xem riêng.
+const base=calculate5574({}), T165=base.extra.T165, Ncr=-base.extra.cr[0].N;
+assert.ok(T165>0.95*Ncr && T165<Ncr);
+const mid=-(T165+Ncr)/2;
+assert.equal(calculate5574({NS:-.9*T165,MS:0,wS:0}).extra.serviceCases[0].full.cracked,false);
+const axial=calculate5574({NS:mid,MS:0,wS:0,ND:mid,MD:0,wD:.1});
 assert.equal(axial.extra.serviceCases[0].full.review,true);
 assert.equal(axial.extra.serviceCases[0].ws,null);
 assert.equal(axial.extra.serviceCases[0].wd,null);

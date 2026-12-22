@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="6183558d6b90">
+<meta name="app-version" content="95245135e120">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SCT vật liệu cọc ly tâm – TCVN 7888 và TCVN 5574</title>
 <meta name="description" content="Tính sức chịu tải theo vật liệu cọc bê tông ly tâm ứng lực trước theo TCVN 7888 và TCVN 5574, xuất báo cáo PDF và Excel.">
@@ -143,10 +143,11 @@
           <label>Bước đai (mm)<input type="number" min="0" step="any" name="sw"></label>
           <label>Asw hữu hiệu (mm²)<input type="number" min="0" step="any" name="Asw"></label>
           <label>Rsw (MPa)<input type="number" min="0" step="any" name="Rsw"></label>
+          <label>Thông số Qu JIS<select name="qjBasis"><option value="vn">TCVN 5574 (Rb, Rsw, 0,9P)</option><option value="jp">Theo file Nhật (σcu, 4.2)</option></select></label>
           <label>Fc cho Qu JIS (MPa)<input type="number" min="0" max="85" step="any" name="fcQ"></label>
           <label>M/Qd cho Qu JIS<input type="number" min="0" step="any" name="mqd" placeholder="1"></label>
         </div><p class="hint">Để trống b, h₀ thì lấy quy đổi vành khăn theo JP S-601-05: b = 0,8·be, h₀ = 7/8·(D − t/2). Áp dụng (93) cách gối ≥ 2,5h₀. Chỉ nhập Asw khi đã xác nhận cấu tạo theo 10.3 và nhánh hữu hiệu. Thiếu dữ liệu đai sẽ bỏ Qsw.</p>
-        <p class="hint">Đường Q-JIS (nét đứt) là Qu tham khảo theo JP S-601-05 (4.5). Để trống Fc thì lấy σ<sub>cu</sub> của tab 7888, tối đa 85 MPa; để trống M/Qd thì lấy 1 như file Nhật. Thiếu dữ liệu đai thì dùng pw·wσy nhỏ nhất lý thuyết (4.2).</p></fieldset>
+        <p class="hint">Đường Q-JIS (nét đứt) là Qu tham khảo theo JP S-601-05 (4.5). Mặc định dùng thông số TCVN 5574 ở TTGH I: Fc = R<sub>b</sub>, wσy = R<sub>sw</sub>, σe = 0,9·P/A<sub>red</sub>, thiếu đai thì bỏ số hạng đai như (93). Chọn "Theo file Nhật" để so với file JP: Fc = σ<sub>cu</sub> tab 7888 (≤ 85 MPa), thiếu đai lấy pw·wσy nhỏ nhất (4.2). Ô Fc nhập tay ghi đè cả hai. Để trống M/Qd thì lấy 1. Q-JIS chỉ để tham khảo, không thay (88), (93).</p></fieldset>
     </div>
     <div id="r5-inputs">
     <fieldset>
@@ -272,9 +273,9 @@
 <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=505b317a53",
+    "./js/app.js": "./js/app.js?v=57c57bba17",
     "./js/calc.js": "./js/calc.js?v=75540d9ee2",
-    "./js/checks5574.js": "./js/checks5574.js?v=a5c350f216",
+    "./js/checks5574.js": "./js/checks5574.js?v=3bf60db5f3",
     "./js/data.js": "./js/data.js?v=a1c028d7b5",
     "./js/example5574.js": "./js/example5574.js?v=e5d9340580",
     "./js/export-xlsx.js": "./js/export-xlsx.js?v=16b8d4edc2",
@@ -287,14 +288,14 @@
     "./js/render-html.js": "./js/render-html.js?v=5f562330ac",
     "./js/render-pdf.js": "./js/render-pdf.js?v=8aef22b7ec",
     "./js/report.js": "./js/report.js?v=75eb931ec0",
-    "./js/results5574.js": "./js/results5574.js?v=44032ea6ef",
+    "./js/results5574.js": "./js/results5574.js?v=4e01fda3bc",
     "./js/rows.js": "./js/rows.js?v=64825bdb9a",
-    "./js/view5574.js": "./js/view5574.js?v=12a44d841b",
+    "./js/view5574.js": "./js/view5574.js?v=5c4368749e",
     "./js/vn.js": "./js/vn.js?v=8340bed8d3"
   }
 }
 </script>
 <!-- importmap:end -->
-<script type="module" src="js/app.js?v=505b317a53"></script>
+<script type="module" src="js/app.js?v=57c57bba17"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@ const modulus={40:36000,45:37000,50:38000,55:39000,60:39500,70:41000,80:42000,90
 export const checkDefaults={
   Rbp:null,transfer:0.7,jack:null,relax:null,temp:null,bed:null,slip:null,spanPC:null,creep:null,heat:0,rcLoss:null,
   ...loadDefaults,wS:null,wD:null,bond:0.5,
-  bw:null,hwork:null,sw:null,Asw:null,Rsw:null,fcQ:null,mqd:null
+  bw:null,hwork:null,sw:null,Asw:null,Rsw:null,fcQ:null,mqd:null,qjBasis:"vn"
 };
 const valid=x=>Number.isFinite(x)&&x>=0;
 const requireData=(ok,msg)=>{if(!ok)throw Error(msg)};
@@ -93,11 +93,15 @@ function shear(g,model,factor){
 // Qu = 0,80·be·j·{0,115·ku·kp·(Fc + 17,7)/(M/Qd + 0,115) + 0,657·pw·wσy + 0,102·(σe + N/(be·j))}
 // 0,657·pw·wσy ≤ 4,87 (pw·wσy > 7,4); 0,102·(σe + σo') = 2,79 khi σe + σo' > 27,4 MPa.
 // Miền N lấy theo hai đầu đường M–N cực hạn ngắn hạn. Đơn vị mm, MPa, kN.
+// qjBasis "vn" (mặc định): công thức Nhật, thông số TCVN 5574 ở TTGH I: Fc = Rb (6.1.2.3, đã nhân γb),
+// wσy = Rsw đã nhập (không có đai thì bỏ số hạng đai như (93)), σe = 0,9·P/Ared (γsp = 0,9, 9.2.1.6).
+// qjBasis "jp": như file Nhật: Fc = σcu tab 7888 (≤ 85), thiếu đai lấy pw·wσy nhỏ nhất (4.2), σe = P/Ared.
 export const KU={300:.82,350:.76,400:.73};
 export function quJIS(g,model){
   const p=g.p,{be,j}=shearSection(g.Do,g.t);
+  const vn=p.qjBasis!=="jp";
   const fcu=Number.isFinite(p.fcu)&&p.fcu>0?p.fcu:80;
-  const Fc=p.fcQ??Math.min(fcu,85), mqd=p.mqd??1;
+  const Fc=p.fcQ??(vn?p.Rb:Math.min(fcu,85)), mqd=p.mqd??1;
   requireData(Fc>0&&Fc<=85&&mqd>0,'Kiểm tra Fc (≤ 85 MPa) và M/Qd cho Qu JIS.');
   const ku=KU[g.Do]??.72;
   const as=model.Ap+(model.As||0), pg=as/(be*j), kp=.82*(100*pg/4)**.23;
@@ -105,9 +109,9 @@ export function quJIS(g,model){
   const dp=g.Do<=600?10.38:g.Do<=1000?11.53:13.10;
   const pwMin=1.225*(g.Dp+dp)/be;
   const {Asw,Rsw,sw}=p, given=Asw>0&&Rsw>0&&sw>0;
-  const pw=given?Asw*Rsw/(be*sw):pwMin;
+  const pw=given?Asw*Rsw/(be*sw):vn?0:pwMin;
   const steel=pw>7.4?4.87:.657*pw;
-  const se=g.pre.P/g.pre.Ared;
+  const gsp=vn?.9:1, se=gsp*g.pre.P/g.pre.Ared;
   const concrete=.115*ku*kp*(Fc+17.7)/(mqd+.115);
   const k=.8*be*j/1000;
   const at=N=>{
@@ -123,7 +127,7 @@ export function quJIS(g,model){
   // Đóng hai đầu xuống Q = 0 như đường M–N.
   points.unshift({N:min,capacity:0,closing:true});
   points.push({N:max,capacity:0,closing:true});
-  return {at,points,be,j,ku,kp,pg,Fc,mqd,pw,pwMin,given,steel,se,concrete,k,Nmid,dp};
+  return {at,points,be,j,ku,kp,pg,Fc,mqd,pw,pwMin,given,steel,se,concrete,k,Nmid,dp,vn,gsp};
 }
 
 function service(g,model){
@@ -238,7 +242,7 @@ function service(g,model){
     for(const bar of tension){
       const {d,E,y,fy,bond}=bar;
       const sigma=-(s.e+s.k*y)*E;
-      if(!fy||sigma>fy||d>40||(cr.N<0 && sigma-bar.initial>fy))return null;
+      if(!fy||sigma+Math.max(0,-bar.initial)>fy||d>40)return null;
       const sig0=onset?Math.max(0,-(onset.e+onset.k*y)*E):0;
 
       const L=Math.max(100,10*d,Math.min(400,40*d,.5*Abt*d/As));
@@ -284,10 +288,10 @@ export function checks(g,short,long){
   requireData([p.wS,p.wD,p.sw,p.Asw,p.Rsw].every(v=>v==null||valid(v))&&[.5,.8].includes(p.bond),'Kiểm tra dữ liệu nứt và cắt.');
   const loads=loadRows(p);
   const svc=service(g,short),qs=shear(g,short,1),ql=shear(g,long,.9),qj=quJIS(g,short);
-  // Independent concentric checks (52), (165). Keep them distinct from
-  // the strain-compatible interaction curves (9.2.4 and 9.3.2.2.5).
+  // Concentric checks (52) and (165). For a prestressed member P acts as an
+  // external force (9.3.1.4), so cracking tension is Rbt,ser·Ared + P.
   const T52=(short.Ap*p.Rs+short.As*short.fy)/1000;
-  const T165=g.pre.Ared*g.materials.mix.Rbtn/1000;
+  const T165=(g.pre.Ared*g.materials.mix.Rbtn+g.pre.P)/1000;
   const strength=[];
   for(const [id,model,q] of [["IS",short,qs],["IL",long,ql]]){
     loads[id].forEach((row,index)=>{

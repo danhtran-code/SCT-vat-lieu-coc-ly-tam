@@ -68,8 +68,8 @@ export function results(r,tr){
     "Eb = "+pre.Eb+" MPa, Ared = "+fmt(pre.Ared)+" mm², Rb,L = "+fmt(.9*p.Rb)+" MPa.");
   notes.push(tr("N âm là kéo. TTGH I dùng mô hình biến dạng 9.2.4. TTGH II dùng (87) và 9.3.2.2.5. Lấy φ3 = 1,2 khi kéo. Nếu kéo dọc đã gây nứt, lấy ψs = 1. Cắt theo 8.1.3.3.2 chỉ xét đến ứng suất kéo trung bình Rbt. Kiểm tra riêng neo, đầu và mối nối cọc.",
     "Negative N denotes tension. ULS uses 9.2.4. SLS uses (87) and 9.3.2.2.5. Use φ3 = 1.2 in tension and ψs = 1 if axial tension alone causes cracking. Shear per 8.1.3.3.2 stops at mean tensile stress Rbt. Verify anchorage, pile heads and joints separately."));
-  notes.push(tr("Kéo đúng tâm kiểm tra thêm theo (52) và (165). Các mốc này độc lập với hai đường phi tuyến. Khi vượt (165) nhưng đường phi tuyến chưa cho nứt, cần kiểm tra riêng bề rộng nứt.",
-    "For concentric tension also check (52) and (165), independently of the nonlinear curves. Review width separately if (165) is exceeded before nonlinear cracking."));
+  notes.push(tr("Kéo đúng tâm kiểm tra thêm theo (52) và (165) với Ncrc = Rbt,ser·Ared + P (P là ngoại lực, 9.3.1.4). Mốc (165) gần trùng đầu kéo của đường nứt phi tuyến. Khi vượt (165) nhưng đường phi tuyến chưa cho nứt, cần kiểm tra riêng bề rộng nứt.",
+    "For concentric tension also check (52) and (165) with Ncrc = Rbt,ser·Ared + P (P as an external force, 9.3.1.4). The (165) value nearly coincides with the tension end of the nonlinear crack curve. Review width separately if (165) is exceeded before nonlinear cracking."));
   const nLoad=rows.length; // các dòng trên gắn với tổ hợp tải; phần dưới là ứng suất trước
   const loss=pre.loss;
   if(loss){
@@ -119,11 +119,12 @@ export function results(r,tr){
   if(qj){
     add("Q-JIS","Qu · JP S-601-05 (4.5)",qj.points,"#5b6b00");
     notes.push(tr(
-      "Q-JIS là sức kháng cắt cực hạn tham khảo theo JP S-601-05 (4.5), cách tính như macro N–Q của file MNQ-PRC (Japan Pile): Qu = 0,80·be·j·{0,115·ku·kp·(Fc + 17,7)/(M/Qd + 0,115) + 0,657·pw·wσy + 0,102·(σe + N/(be·j))}; 0,657·pw·wσy lấy 4,87 khi pw·wσy > 7,4 MPa; 0,102·(σe + σo') lấy 2,79 khi σe + σo' > 27,4 MPa. Miền N theo hai đầu đường I-S. Đây là kiểm tra tham khảo, không thay kiểm tra cắt theo TCVN 5574.",
-      "Q-JIS is the reference ultimate shear per JP S-601-05 (4.5), computed as the N–Q macro of the MNQ-PRC workbook (Japan Pile): Qu = 0.80·be·j·{0.115·ku·kp·(Fc + 17.7)/(M/Qd + 0.115) + 0.657·pw·wσy + 0.102·(σe + N/(be·j))}; 0.657·pw·wσy = 4.87 when pw·wσy > 7.4 MPa; 0.102·(σe + σo') = 2.79 when σe + σo' > 27.4 MPa. N range follows the ends of curve I-S. Reference only; it does not replace the TCVN 5574 shear check.")+
+      "Q-JIS là sức kháng cắt cực hạn tham khảo theo dạng công thức JP S-601-05 (4.5): Qu = 0,80·be·j·{0,115·ku·kp·(Fc + 17,7)/(M/Qd + 0,115) + 0,657·pw·wσy + 0,102·(σe + N/(be·j))}; 0,657·pw·wσy lấy 4,87 khi pw·wσy > 7,4 MPa; 0,102·(σe + σo') lấy 2,79 khi σe + σo' > 27,4 MPa. Miền N theo hai đầu đường I-S. Đây là kiểm tra tham khảo, không thay kiểm tra cắt theo TCVN 5574.",
+      "Q-JIS is the reference ultimate shear using the form of JP S-601-05 (4.5): Qu = 0.80·be·j·{0.115·ku·kp·(Fc + 17.7)/(M/Qd + 0.115) + 0.657·pw·wσy + 0.102·(σe + N/(be·j))}; 0.657·pw·wσy = 4.87 when pw·wσy > 7.4 MPa; 0.102·(σe + σo') = 2.79 when σe + σo' > 27.4 MPa. N range follows the ends of curve I-S. Reference only; it does not replace the TCVN 5574 shear check.")+
       " be = "+fmt(qj.be,1)+" mm, j = "+fmt(qj.j,1)+" mm, ku = "+fmt(qj.ku,2)+", pg = "+fmt(qj.pg,4)+", kp = "+fmt(qj.kp,3)+
       ", Fc = "+fmt(qj.Fc,1)+" MPa, M/Qd = "+fmt(qj.mqd,2)+", σe = "+fmt(qj.se,2)+" MPa, pw·wσy = "+fmt(qj.pw,2)+" MPa"+
-      (qj.given?tr(" (theo Asw, sw, Rsw)"," (from Asw, sw, Rsw)"):tr(" (giá trị nhỏ nhất lý thuyết (4.2) = 1,225·(Dp + dp)/be, dp = "," (theoretical minimum (4.2) = 1.225·(Dp + dp)/be, dp = ")+fmt(qj.dp,2)+" mm)")+".");
+      (qj.given?tr(" (theo Asw, sw, Rsw)"," (from Asw, sw, Rsw)"):qj.vn?tr(" (chưa nhập đai, bỏ số hạng đai như (93))"," (no links entered, no link term as in (93))"):tr(" (giá trị nhỏ nhất lý thuyết (4.2) = 1,225·(Dp + dp)/be, dp = "," (theoretical minimum (4.2) = 1.225·(Dp + dp)/be, dp = ")+fmt(qj.dp,2)+" mm)")+". "+
+      (qj.vn?tr("Thông số TCVN 5574 ở TTGH I: Fc = Rb, wσy = Rsw, σe = 0,9·P/Ared (γsp = 0,9).","TCVN 5574 ULS parameters: Fc = Rb, wσy = Rsw, σe = 0.9·P/Ared (γsp = 0.9)."):tr("Thông số theo file Nhật: Fc = σcu (≤ 85), σe = P/Ared.","Japanese workbook parameters: Fc = σcu (≤ 85), σe = P/Ared.")));
   }
   notes.push(tr("Cắt theo (88), (93)–(96), (98) và 8.1.3.3.2. Chỉ xét cách gối ≥ 2,5h0. Cần xác nhận b, h0 quy đổi, cấu tạo 10.3 và đai hữu hiệu cho vành khăn. Qsw = 0 nếu thiếu dữ liệu hoặc không đạt (96). Chưa kiểm tra mô men trên tiết diện nghiêng.",
     "Shear per (88), (93)–(96), (98) and 8.1.3.3.2 at ≥ 2.5h0 from supports. Verify effective annular dimensions, links and detailing per 10.3. No link credit if incomplete or (96) fails. Inclined section bending excluded.")+

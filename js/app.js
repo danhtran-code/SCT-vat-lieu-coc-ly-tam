@@ -16,7 +16,7 @@ import { concrete, pcSteel, jis, cylinder, migrateMaterials } from "./materials.
 import { jppFor, jppId, jppLabel, jppEntry, jppInputs, jppSame } from "./jpp.js";
 
 const DEFAULTS = { ...R5_DEFAULTS, ...VN_DEFAULTS, kind:"PHC", mixType:"std", jisType:"D" };
-const TEXT_KEYS = new Set(["kind","cls","pcGrade","mixType","jisType","jpp"]);
+const TEXT_KEYS = new Set(["kind","cls","pcGrade","mixType","jisType","jpp","qjBasis"]);
 const STORE = "sct-coc-ly-tam.v1";
 const OPTIONAL = new Set(["t", "Dp", "N1", "dpc", "Ec", "eps_cu", "sce_in"]);
 const INFO_DEFAULTS = { company: "Công ty CP Đầu tư Phan Vũ", project: "", pile: "", author: "", checker: "", date: "" };
@@ -303,7 +303,7 @@ function render() {
     fields.bw.placeholder = `${fmt(q.b, 0)} (JP: 0,8·be)`;
     fields.hwork.placeholder = `${fmt(q.h, 0)} (JP: 7/8·d)`;
     const fc = Number.isFinite(inp.fcu) && inp.fcu > 0 ? inp.fcu : 80;
-    fields.fcQ.placeholder = `${fmt(Math.min(fc, 85), 0)} (σcu ≤ 85)`;
+    fields.fcQ.placeholder = inp.qjBasis === "jp" ? `${fmt(Math.min(fc, 85), 0)} (σcu ≤ 85)` : `${fmt(r.p?.Rb, 1)} (Rb)`;
   }
   fields.sp.readOnly=inp.jack!=null;
   fields.rcLoss.readOnly=inp.jack!=null;

@@ -188,10 +188,10 @@ console.log("Tổ hợp độc lập và chế độ chỉ biểu đồ OK")
 
 // Qu theo JP S-601-05 (4.5) / macro Get_NQ_PRC
 {
-  const r=calculate5574({Do:300,cls:'A'}), q=r.extra.qj
+  const r=calculate5574({Do:300,cls:'A',qjBasis:'jp'}), q=r.extra.qj
   // (4.2) với cấu tạo D300 chuẩn khớp bảng 2,16 của JP S-601-05
   assert.ok(Math.abs(q.pwMin-2.16)<.01)
-  assert.ok(Math.abs(calculate5574({Do:350,cls:'A'}).extra.qj.pwMin-2.41)<.01)
+  assert.ok(Math.abs(calculate5574({Do:350,cls:'A',qjBasis:'jp'}).extra.qj.pwMin-2.41)<.01)
   const A=Math.PI*r.t*(r.Do-r.t), be=(1.19-1.24*r.t/r.Do)*A/r.Do, j=7/8*(r.Do-r.t/2)
   const pg=r.Ap/(be*j), kp=.82*(100*pg/4)**.23, se=r.pre.P/r.pre.Ared
   const hand=N=>.8*be*j*(.115*.82*kp*(80+17.7)/(1+.115)+.657*q.pwMin+.102*(se+1000*N/(be*j)))/1000
@@ -202,15 +202,24 @@ console.log("Tổ hợp độc lập và chế độ chỉ biểu đồ OK")
   // Hai đầu đóng về Q = 0, miền N theo đường I-S
   assert.deepEqual([q.points[0].N,q.points[0].capacity,q.points.at(-1).N,q.points.at(-1).capacity],[r.min,0,r.max,0])
   // Đai lớn: 0,657·pw·wσy giới hạn 4,87
-  const big=calculate5574({Do:300,cls:'A',Asw:200,sw:20,Rsw:400}).extra.qj
+  const big=calculate5574({Do:300,cls:'A',qjBasis:'jp',Asw:200,sw:20,Rsw:400}).extra.qj
   assert.ok(big.given&&big.pw>7.4&&big.steel===4.87)
   // M/Qd và Fc nhập tay
-  const m2=calculate5574({Do:300,cls:'A',mqd:2,fcQ:60}).extra.qj
+  const m2=calculate5574({Do:300,cls:'A',qjBasis:'jp',mqd:2,fcQ:60}).extra.qj
   assert.ok(m2.at(0).capacity<q.at(0).capacity)
-  assert.ok(calculate5574({Do:300,cls:'A',fcQ:90}).errors.length)
+  assert.ok(calculate5574({Do:300,cls:'A',qjBasis:'jp',fcQ:90}).errors.length)
   // Báo cáo có đường Q-JIS và dòng kiểm tra Qu cho tổ hợp ngắn hạn
-  const rep=report5574(calculate5574({Do:300,cls:'A',NEd:100,QS:100}),{},'vi').summary
+  const rep=report5574(calculate5574({Do:300,cls:'A',qjBasis:'jp',NEd:100,QS:100}),{},'vi').summary
   assert.ok(rep.series.some(s=>s.id==='Q-JIS'))
   assert.ok(rep.rows.some(r=>String(r[0]).includes('Qu JIS')))
-  console.log('Qu JIS OK', q.at(0).capacity.toFixed(1))
+    // Thông số TCVN (mặc định): Fc = Rb, σe = 0,9P/Ared, không đai thì bỏ số hạng đai
+  const v=calculate5574({Do:300,cls:'A'}), qv=v.extra.qj
+  assert.ok(qv.vn && qv.Fc===v.p.Rb && qv.pw===0 && qv.steel===0)
+  assert.ok(Math.abs(qv.se-.9*v.pre.P/v.pre.Ared)<1e-12)
+  const handV=N=>.8*be*j*(.115*.82*kp*(v.p.Rb+17.7)/(1+.115)+.102*(qv.se+1000*N/(be*j)))/1000
+  for(const N of [-200,0,500])assert.ok(Math.abs(qv.at(N).capacity-handV(N))<1e-9)
+  assert.ok(qv.at(0).capacity<q.at(0).capacity)
+  const vl=calculate5574({Do:300,cls:'A',Asw:20,sw:100,Rsw:170}).extra.qj
+  assert.ok(vl.given && Math.abs(vl.pw-20*170/(be*100))<1e-12)
+console.log('Qu JIS OK', q.at(0).capacity.toFixed(1))
 }
