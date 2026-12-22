@@ -51,8 +51,8 @@ export function report5574(r, info, lang) {
       [tr("Ứng suất sau hao tổn", "Prestress after losses"), "σ_{sp}", "MPa", sp],
     ]],
     [tr("Giới hạn tiết diện", "Section limits"), [
-      [tr("Kéo đúng tâm (52)", "Concentric tension (52)"), "T_{52}", "kN", r.extra.T52],
-      [tr("Kéo gây nứt (165)", "Cracking tension (165)"), "T_{165}", "kN", r.extra.T165],
+      [tr("Khả năng chịu kéo đúng tâm (52)", "Concentric tensile resistance (52)"), "N_{u,t}", "kN", r.extra.Nut],
+      [tr("Lực kéo hình thành vết nứt (165)", "Cracking tensile force (165)"), "N_{crc}", "kN", r.extra.Ncrc],
       [tr("Kéo đều · mô hình 9.2.4", "Uniform tension · 9.2.4"), "N_{min}", "kN", r.min],
       [tr("Nén đều tại M = 0", "Uniform compression at M = 0"), "N_{0}", "kN", r.max],
       [tr("Uốn thuần tại N = 0", "Pure bending at N = 0"), "M_{0}", "kN·m", mn.points.find(pt=>pt.N===0).M],
@@ -76,7 +76,7 @@ export function report5574(r, info, lang) {
   };
   const eq = {t:"eq", lines:[
     (steel?.family==="jis"?"JIS G 3137 · A_{p} = N_{1} × "+fmt(r.Ap/r.N1)+" mm²":"A_{p} = N_{1}·π·Ø_{pc}^{2}/4")+"   A_{c} = π·t·(D_{o} − t) − A_{p} − A_{s}",
-    "T_{52} = (R_{s,PC}·A_{p} + R_{s,RC}·A_{s})/1000     T_{165} = (R_{bt,ser}·A_{red} + P)/1000",
+    "N_{u,t} = R_{s}·A_{p} + R_{s}·A_{s}   (52)     N_{crc} = R_{bt,ser}·A_{red} + P   (165)",
     "N_{0} = [R_{b}·A_{c} + R_{sc}·A_{s} − (1.1·σ_{sp} − 0.002·E_{s})·A_{p}]/1000 = "+fmt(r.max)+" kN",
     "N = ΣF_{i}/1000       M = |ΣF_{i}·y_{i}|/10^{6}"
   ]};
@@ -156,7 +156,7 @@ function reportBlocks({ r, L, tr, lang, title, subtitle, meta, groups, table, mo
   h2(4, "TTGH II · Hình thành vết nứt (8.2.2.2, 9.3.2.2)", "SLS · Crack initiation (8.2.2.2, 9.3.2.2)");
   li("Mô hình phi tuyến 9.3.2.2.5: tiết diện phẳng, bê tông nén theo R_{b,n}, bê tông kéo hình thang theo R_{bt,ser} với ε_{bt,u} = 0,00015 (8.2.2.2.3); lực nén trước P xem như ngoại lực (9.3.1.4). Vết nứt hình thành khi biến dạng kéo biên đạt ε_{bt,u}.",
     "Nonlinear model 9.3.2.2.5: plane sections, concrete compression on R_{b,n}, trapezoidal tension on R_{bt,ser} with ε_{bt,u} = 0.00015 (8.2.2.2.3); prestress P acts as an external force (9.3.1.4). Cracking starts when the extreme tensile strain reaches ε_{bt,u}.");
-  eqs("N_{crc} = R_{bt,ser}·A_{red} + P   (165), (9.3.1.4)");
+  eqs("N_{crc} = R_{bt,ser}·A_{red} + P   (165), 9.3.1.4");
   li("Ngưỡng nứt không phụ thuộc thời hạn tải nên hai đường II-S và II-L trùng nhau.",
     "The cracking threshold does not depend on load duration, so curves II-S and II-L coincide.");
 
@@ -266,8 +266,8 @@ function reportBlocks({ r, L, tr, lang, title, subtitle, meta, groups, table, mo
   const kp = (id, key = "M") => { const s = series.find((x) => x.id === id); return s ? keyPoints(s.points, key) : null; };
   const IS = kp("I-S"), IL = kp("I-L"), CR = kp("II-S"), QS = kp("Q-S", "capacity"), QL = kp("Q-L", "capacity"), QJ = kp("Q-JIS", "capacity");
   const res = [
-    [tr("Kéo đúng tâm (52)", "Concentric tension (52)"), "T_{52}", "kN", e.T52],
-    [tr("Kéo gây nứt (165)", "Cracking tension (165)"), "T_{165}", "kN", e.T165],
+    [tr("Khả năng chịu kéo đúng tâm (52)", "Concentric tensile resistance (52)"), "N_{u,t}", "kN", e.Nut],
+    [tr("Lực kéo hình thành vết nứt (165)", "Cracking tensile force (165)"), "N_{crc}", "kN", e.Ncrc],
     [tr("Nén đều ngắn hạn", "Uniform compression, short term"), "N_{0}", "kN", r.max],
     [tr("Uốn thuần ngắn hạn (N = 0)", "Pure bending, short term (N = 0)"), "M_{0,S}", "kN·m", IS?.at0],
     [tr("Uốn thuần dài hạn (N = 0)", "Pure bending, long term (N = 0)"), "M_{0,L}", "kN·m", IL?.at0],

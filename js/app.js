@@ -352,8 +352,8 @@ function render() {
       ? '<p class="design-mode">Chế độ biểu đồ · Chưa có tổ hợp khác 0. Không kiểm tra tải.'+missing+'</p>'
       : reportToHtml(view.summary.tables);
     $("#kpis").innerHTML = [
-      card("T_{52}", "Kéo đúng tâm (52)", r.extra.T52, "kN"),
-      card("T_{165}", "Kéo gây nứt (165)", r.extra.T165, "kN"),
+      card("N_{u,t}", "Chịu kéo đúng tâm (52)", r.extra.Nut, "kN"),
+      card("N_{crc}", "Kéo hình thành nứt (165)", r.extra.Ncrc, "kN"),
       card("N_{min}", "Kéo đều · mô hình 9.2.4", r.min, "kN"),
       card("N_{0}", "TTGH I · Nén ngắn hạn", r.max, "kN"),
       card("M_{0}", "TTGH I · Uốn ngắn hạn", r.mn.points.find(pt=>pt.N===0).M, "kN·m"),

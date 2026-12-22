@@ -290,8 +290,8 @@ export function checks(g,short,long){
   const svc=service(g,short),qs=shear(g,short,1),ql=shear(g,long,.9),qj=quJIS(g,short);
   // Concentric checks (52) and (165). For a prestressed member P acts as an
   // external force (9.3.1.4), so cracking tension is Rbt,ser·Ared + P.
-  const T52=(short.Ap*p.Rs+short.As*short.fy)/1000;
-  const T165=(g.pre.Ared*g.materials.mix.Rbtn+g.pre.P)/1000;
+  const Nut=(short.Ap*p.Rs+short.As*short.fy)/1000;
+  const Ncrc=(g.pre.Ared*g.materials.mix.Rbtn+g.pre.P)/1000;
   const strength=[];
   for(const [id,model,q] of [["IS",short,qs],["IL",long,ql]]){
     loads[id].forEach((row,index)=>{
@@ -299,7 +299,7 @@ export function checks(g,short,long){
       if(!N&&!M&&!Q)return;
       const limit=model.at(N);
       const shearLimit=q && N>=q.points[0]?.N && N<=q.points.at(-1)?.N ? q.at(N) : null;
-      strength.push({overAxial:M===0 && -N>T52,id,code:id+(index+1),N,M,Q,limit,min:model.min,max:model.max,shearLimit});
+      strength.push({overAxial:M===0 && -N>Nut,id,code:id+(index+1),N,M,Q,limit,min:model.min,max:model.max,shearLimit});
     });
   }
   const serviceCases=[];
@@ -307,7 +307,7 @@ export function checks(g,short,long){
     const result=svc?.check(N,M);
     // If the two criteria disagree, do not propagate a zero width into
     // another load combination as if both checks had passed.
-    if(result && M===0 && -N>T165 && !result.cracked)
+    if(result && M===0 && -N>Ncrc && !result.cracked)
       return {...result,w:null,review:true};
     return result;
   }
@@ -329,7 +329,7 @@ export function checks(g,short,long){
       curve:total?shortCurve(sust):null});
   });
   const first=serviceCases[0];
-  return {cr:svc?.points,qs,ql,qj,strength,serviceCases,T52,T165,
+  return {cr:svc?.points,qs,ql,qj,strength,serviceCases,Nut,Ncrc,
     widthLong:svc?.locus(p.wD==null?null:p.wD/1.4),
     widthShort:serviceCases.some(c=>c.total)?first?.curve:shortCurve({w:0}),
     full:first?.full,sust:first?.sust,wd:first?.wd,ws:first?.ws};

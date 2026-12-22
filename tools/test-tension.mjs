@@ -25,9 +25,9 @@ for(const base of [{bw:130,hwork:300,wS:.2,wD:.1},example1100]) {
   const sample=calculate5574(base);
   const {min,Ap,As,fy,p}=sample;
   close(-min,(1.1*Ap*p.Rs+As*fy)/1000);
-  close(sample.extra.T52,(Ap*p.Rs+As*fy)/1000);
+  close(sample.extra.Nut,(Ap*p.Rs+As*fy)/1000);
   const N=min/2;
-  const loads={IS:[{NEd:N,MEd:1,QS:1},{NEd:min-1},{NEd:min},{NEd:-sample.extra.T52+1}],
+  const loads={IS:[{NEd:N,MEd:1,QS:1},{NEd:min-1},{NEd:min},{NEd:-sample.extra.Nut+1}],
     IL:[{NL:N,ML:5,QL:10}],II:[{NS:N,MS:1,ND:N/2,MD:1},{NS:sample.extra.cr[0].N-1}]};
   const c=calculate5574({...base,loads});
   assert.deepEqual(c.errors,[]);
@@ -70,10 +70,10 @@ for(let j=0;j<=100;j++) {
 console.log("R5, PHC, PRC · axial tension, bending, shear and cracking OK");
 
 // (165) kể P như ngoại lực (9.3.1.4) nên gần trùng mốc nứt phi tuyến; giữa hai mốc thì báo xem riêng.
-const base=calculate5574({}), T165=base.extra.T165, Ncr=-base.extra.cr[0].N;
-assert.ok(T165>0.95*Ncr && T165<Ncr);
-const mid=-(T165+Ncr)/2;
-assert.equal(calculate5574({NS:-.9*T165,MS:0,wS:0}).extra.serviceCases[0].full.cracked,false);
+const base=calculate5574({}), Ncrc=base.extra.Ncrc, Ncr=-base.extra.cr[0].N;
+assert.ok(Ncrc>0.95*Ncr && Ncrc<Ncr);
+const mid=-(Ncrc+Ncr)/2;
+assert.equal(calculate5574({NS:-.9*Ncrc,MS:0,wS:0}).extra.serviceCases[0].full.cracked,false);
 const axial=calculate5574({NS:mid,MS:0,wS:0,ND:mid,MD:0,wD:.1});
 assert.equal(axial.extra.serviceCases[0].full.review,true);
 assert.equal(axial.extra.serviceCases[0].ws,null);

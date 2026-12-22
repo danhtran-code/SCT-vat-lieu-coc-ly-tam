@@ -19,7 +19,7 @@ export function results(r,tr){
   const pass=tr("Đạt","Pass"),fail=tr("Vượt","Exceeds"),missing=tr("Chưa đủ dữ liệu","Incomplete");
   for(const c of e.strength){
     const {code,N,M,Q,limit,max,shearLimit:v}=c;
-    if(N<0 && M===0)row(code+" · (52)","kN",-N,e.T52);
+    if(N<0 && M===0)row(code+" · Nu,t (52)","kN",-N,e.Nut);
     const moment=N<c.min?tr("Vượt kéo","Tension exceeded"):c.overAxial?tr("Vượt (52)","Exceeds (52)"):N>max?tr("Vượt N","N exceeded"):!limit?missing:M>limit.M?tr("Vượt M","M exceeded"):pass;
     const shear=!Q?"—":!v?tr("Thiếu b, h₀ hoặc ngoài miền","Missing b, h₀ or out of range")
       :Q>v.capacity?tr("Vượt Q","Q exceeded"):tr("Có điều kiện","Conditional");
@@ -39,8 +39,8 @@ export function results(r,tr){
       if(!(total?c.total:c.sustained))continue;
       const state=total?c.full:c.sust,M=total?c.MS:c.MD,N=total?c.NS:c.ND;
       const w=total?c.ws:c.wd,allow=total?p.wS:p.wD;
-      const axialCrack=M===0 && -N>e.T165;
-      if(N<0 && M===0)row(c.code+(total?" S":" L")+" · (165)","kN",-N,e.T165,2,axialCrack?tr("Vượt (165)","Exceeds (165)"):tr("Chưa vượt","Within"));
+      const axialCrack=M===0 && -N>e.Ncrc;
+      if(N<0 && M===0)row(c.code+(total?" S":" L")+" · Ncrc (165)","kN",-N,e.Ncrc,2,axialCrack?tr("Vượt (165)","Exceeds (165)"):tr("Chưa vượt","Within"));
       const crack=!state?tr("Ngoài miền","Out of range"):state.review?tr("Vượt (165)","Exceeds (165)"):state.cracked?tr("Nứt","Cracked"):tr("Chưa nứt","Uncracked");
       const verdict=axialCrack&&!state?.cracked?(allow===0?fail:tr("Xem (165)","See (165)")):!state?missing:allow===0?(state.cracked?fail:pass):allow==null?tr("Thiếu [a]","No [a]"):w==null?missing:w>allow?fail:pass;
       serviceRows.push([c.code+(total?" S":" L"),fmt(N),fmt(M),fmt(state?.limit),crack,fmt(w,4),fmt(allow,4),verdict]);
