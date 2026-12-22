@@ -1,7 +1,9 @@
 // So khớp js/calc.js với các giá trị Excel đã tính sẵn trong file gốc
 // (SCTVL coc ly tam theo TCVN7888 R5 2.xlsm — cọc loại A, D400, t = 75, Ec = 40000).
+// Riêng đường cong M-N và Mu không còn theo sheet "M-N Curves" của file gốc mà theo
+// JIS A 5373 / COPITA, nên được kiểm tra với bảng JIS A 5373 E.1 (= TCVN 7888 Bảng 5).
 // Chạy: node tools/test_calc.mjs
-import { calculate } from "../js/calc.js";
+import { calculate, solveX, sectionForces, migrateR5 } from "../js/calc.js";
 
 const r = calculate({ cls: "A", Do: 400, t: 75 });
 
@@ -12,22 +14,11 @@ const expect = {
   Ie: 1090228292.657006, Ze: 5451141.46328503,
   spi: 993.9999999999999, spt: 956.7141751761518, scpt: 4.972164964769624,
   dsr: 11.958927189701898, dspsi: 75.78310549480608, spe: 868.9721424916438,
-  sce: 4.51615848742099, Mcr: 54.581880393461915, Mu: 91.86577650518812,
+  sce: 4.51615848742099, Mcr: 54.581880393461915,
   Ral: 1663.8582065727414, Ras: 3327.716413145483, Pmax: 2662.1731305163867,
   Ts: 344.0427677897429, I: 1064889462.9502121, So: 4031250, Qs: 196.8936072287392,
   qc: 1.9909843442125315, M1: 89.84316853259048, M2: 17.968633706518098, M3: 39.93029712559577,
 };
-// Cột AB/AC của sheet M-N Curves (kết quả macro Goal Seek)
-const mnExcel = [
-  [-344.0427677897429, 35.34342053223432], [-229.36184519316197, 55.00166270998922],
-  [-114.680922596581, 73.81752357676348], [0, 91.86577650518812],
-  [400.12381602848836, 149.44283659029804], [800.2476320569767, 199.08463931049897],
-  [1200.371448085465, 237.95579886922732], [1600.4952641139535, 266.0266205862429],
-  [2000.6190801424418, 281.9216600720839], [2400.74289617093, 284.03178140734593],
-  [2800.8667121994185, 271.74275000251055], [3200.990528227907, 245.3399773026126],
-  [3601.1143442563953, 206.51571169347068], [4001.2381602848836, 157.57444933831502],
-  [4401.361976313372, 100.66761859824196], [4801.48579234186, 34.74603000141196],
-];
 
 let fail = 0;
 const close = (a, b, tol) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
@@ -35,15 +26,6 @@ for (const [k, v] of Object.entries(expect)) {
   const ok = close(r[k], v, 1e-6);
   if (!ok) { fail++; console.log(`SAI  ${k}: ${r[k]} ≠ ${v}`); }
 }
-// 16 điểm của Excel bắt đầu tại N = −Ts (AB38); trước/sau đó là phần nối dài tới trục hoành
-const i0 = r.mn.points.findIndex((pt) => close(pt.N, mnExcel[0][0], 1e-9));
-if (i0 < 0) { fail++; console.log("SAI  không tìm thấy điểm N = −Ts trên đường cong"); }
-mnExcel.forEach(([N, M], i) => {
-  const pt = r.mn.points[i0 + i] ?? { N: NaN, M: NaN };
-  const okN = close(pt.N, N, 1e-9);
-  const okM = close(pt.M, M, 1e-5); // Goal Seek của Excel dừng ở |ΣF − N| ≈ 1e-6
-  if (!okN || !okM) { fail++; console.log(`SAI  M-N #${i}: N=${pt.N} M=${pt.M} ≠ (${N}, ${M})`); }
-});
 // Đường cong phải chạm trục hoành (M = 0) ở cả đầu kéo và đầu nén, N tăng dần
 {
   const pts = r.mn.points, first = pts[0], lastPt = pts[pts.length - 1];
@@ -54,6 +36,52 @@ mnExcel.forEach(([N, M], i) => {
   // M giảm dần về 0 ở hai đầu (không nhảy đột ngột): hai điểm sát đầu nén nhỏ hơn đỉnh nhiều
   const Mpeak = Math.max(...pts.map((pt) => pt.M));
   if (!(pts[pts.length - 2].M < 0.1 * Mpeak)) { fail++; console.log(`SAI  nhánh nén rơi đột ngột về 0 (M áp chót = ${pts[pts.length - 2].M})`); }
+}
+// Bảng JIS A 5373 E.1 (= TCVN 7888 Bảng 5): mô men gãy dưới lực nén N1, N2, N3.
+// Tiết diện tra bảng của app khác đôi chút tiết diện chuẩn JIS, nên chỉ yêu cầu
+// M ≥ 0,98·M_JIS và không vượt quá 20 %; trung bình phải nằm trong 1,00–1,10.
+const JIS = {
+  300:[392.4,784.8,1177,{A:[77.5,105.9,122.6],B:[95.2,117.7,127.5],C:[106.9,123.6,130.5]}],
+  400:[588.6,1177,1766,{A:[163.8,223.7,259.0],B:[201.1,249.2,269.8],C:[234.5,266.8,277.6]}],
+  600:[1275,2551,3826,{A:[522.9,723.0,839.7],B:[671.0,823.1,886.8],C:[765.2,877.0,909.4]}],
+  800:[1962,3924,5886,{A:[1143,1579,1855],B:[1446,1796,1967],C:[1679,1936,2027]}],
+  1000:[2943,5886,8829,{A:[2159,3004,3502],B:[2750,3403,3697],C:[3143,3633,3810]}],
+  1200:[3924,7848,11770,{A:[3555,4983,5852],B:[4598,5754,6272],C:[5331,6208,6471]}],
+};
+{
+  const ratios = [];
+  for (const [D, [N1, N2, N3, byCls]] of Object.entries(JIS)) for (const [cls, Mj] of Object.entries(byCls)) {
+    const q = calculate({ cls, Do: Number(D) });
+    [N1, N2, N3].forEach((N, i) => {
+      const ratio = sectionForces(solveX(N, q, q.p), q, q.p).M / Mj[i];
+      ratios.push(ratio);
+      if (!(ratio >= 0.98 && ratio <= 1.2)) { fail++; console.log(`SAI  JIS ${cls} D${D} N=${N}: M/M_JIS = ${ratio.toFixed(3)}`); }
+    });
+  }
+  const mean = ratios.reduce((a, b) => a + b) / ratios.length;
+  if (!(mean >= 1 && mean <= 1.1)) { fail++; console.log(`SAI  trung bình M/M_JIS = ${mean.toFixed(3)}`); }
+  console.log(`M/M_JIS tại N1–N3: ${Math.min(...ratios).toFixed(3)}–${Math.max(...ratios).toFixed(3)}, trung bình ${mean.toFixed(3)}`);
+}
+// Cân bằng: mỗi điểm trên đường cong cho đúng N; εcu, εpu không bị vượt
+for (const pt of r.mn.points) {
+  if (pt.x == null) continue;
+  const s = sectionForces(pt.x, r, r.p);
+  if (!close(s.N, pt.N, 1e-6)) { fail++; console.log(`SAI  cân bằng tại N=${pt.N}: ${s.N}`); }
+  if (s.epsTop > r.ecu * (1 + 1e-9) || s.epsSteel > r.p.eps_pu * (1 + 1e-9)) { fail++; console.log(`SAI  vượt biến dạng cực hạn tại N=${pt.N}`); }
+}
+if (r.ecu !== 0.0025 || !r.ecuAuto) { fail++; console.log(`SAI  εcu tự động = ${r.ecu}`); }
+if (calculate({ fcu: 105 }).ecu !== 0.00265) { fail++; console.log("SAI  εcu với σcu = 105"); }
+// Tiêu chí 6.6: so với Mcr của Bảng 1, không phụ thuộc kMcr
+{
+  const a = calculate({ cls: "A", Do: 400, kMcr: 0.6 }), b = calculate({ cls: "A", Do: 400 });
+  if (a.checks.Mu.ref !== "table" || !close(a.checks.Mu.ratio, b.Mu / b.std.Mcr, 1e-12) || !close(a.checks.Mu.ratio, b.checks.Mu.ratio, 1e-12)) { fail++; console.log("SAI  tiêu chí Mu phải dùng Mcr Bảng 1"); }
+  const c = calculate({ cls: "A", Do: 650, t: 90, Dp: 540, N1: 16, dpc: 9 });
+  if (c.checks.Mu.ref !== "calc") { fail++; console.log("SAI  ngoài Bảng 1 phải dùng Mcr tính toán"); }
+}
+// Trạng thái lưu từ bản cũ chuyển sang mặc định mới; giá trị người dùng tự đặt được giữ
+{
+  const m = migrateR5({ gms: 1.05, eps_cu: 0.003 }), keep = migrateR5({ gms: 1.05, eps_cu: 0.003, eps_pu: 0.05 });
+  if (m.gms !== 1 || m.eps_cu !== null || keep.gms !== 1.05 || keep.eps_cu !== 0.003) { fail++; console.log("SAI  migrateR5"); }
 }
 console.log(`Kiểm tra checks: Mcr/Mcr_tc=${r.checks.Mcr.ratio.toFixed(4)} Mu/Mcr=${r.checks.Mu.ratio.toFixed(4)} Qs/Q_tc=${r.checks.Qs.ratio.toFixed(4)}`);
 if (r.errors.length) { fail++; console.log("Lỗi:", r.errors); }
@@ -67,5 +95,5 @@ for (const cls of CLASSES) for (const Do of DIAMETERS) {
   if (bad.length || !(q.Mu > 0)) { fail++; console.log(`SAI  ${cls} D${Do}: M-N không giải được`); }
 }
 
-console.log(fail ? `${fail} lỗi` : "Tất cả khớp với Excel ✔");
+console.log(fail ? `${fail} lỗi` : "Khớp Excel và bảng JIS ✔");
 process.exit(fail ? 1 : 0);

@@ -203,9 +203,10 @@
         <label>Hệ số điều chỉnh M<sub>u</sub><input name="kMu" type="number" step="any" min="0"></label>
         <label>kRa riêng của R5 (ngoài Phụ lục B)<input name="kRa" type="number" step="any" min="0"></label>
         <label>Hệ số vật liệu thép γ<sub>m</sub> (M-N)<input name="gms" type="number" step="any" min="0"></label>
-        <label>Biến dạng cực hạn ε<sub>cu</sub><input name="eps_cu" type="number" step="any" min="0"></label>
+        <label>Biến dạng cực hạn bê tông ε<sub>cu</sub><input name="eps_cu" type="number" step="any" min="0"></label>
+        <label>Biến dạng cực hạn thép PC ε<sub>pu</sub><input name="eps_pu" type="number" step="any" min="0"></label>
       </div>
-      <p class="hint">Giá trị mặc định giống file Excel gốc (M<sub>cr</sub> nhân 0.8).</p>
+      <p class="hint">M<sub>cr</sub> nhân 0.8 như file Excel gốc. M-N và M<sub>u</sub> tính theo JIS A 5373 / COPITA: bê tông song tuyến tới σ<sub>cu</sub>, thép PC ba đoạn, không dùng hệ số vật liệu (γ<sub>m</sub> = 1). Để trống ε<sub>cu</sub> thì lấy 0.0025 (σ<sub>cu</sub> &lt; 105 MPa) hoặc 0.00265.</p>
     </details>
     </div>
 

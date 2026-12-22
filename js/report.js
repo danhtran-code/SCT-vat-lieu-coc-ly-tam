@@ -49,12 +49,14 @@ const T = {
     kMcr: (k) => `k_{cr} = ${k} là hệ số điều chỉnh moment nứt (theo bảng tính gốc).`,
     mcrChk: (m, s, cls, r, ok) => `So sánh với moment uốn nứt quy định cho cọc loại ${cls}: M_{cr,tc} = ${s} kNm; M_{cr}/M_{cr,tc} = ${r} — **${ok ? "Thỏa mãn" : "Không thỏa TCVN"}**.`,
     s44: "Moment kháng uốn cực hạn của cọc",
-    s44p1: "Moment kháng uốn cực hạn được xác định qua biểu đồ quan hệ M-N với giả thiết tại thời điểm cọc chịu tải cực hạn thì biến dạng của bê tông đạt giá trị biến dạng cho phép ε_{cu} = ",
-    s44p2: "Chia mặt cắt cọc thành nhiều lớp và xác định các cặp tổ hợp N-M cực hạn như sau:",
-    s44w: "A_{si} là tiết diện của các thanh thép lớp thứ i; f_{si} là ứng suất trong các thanh thép lớp thứ i; y là cánh tay đòn của hợp lực bê tông vùng chịu nén so với trọng tâm cọc; vùng nén bê tông quy đổi có chiều sâu 0.9x với ứng suất 0.85σ_{cu}; thép được quy đổi thành 40 thanh phân bố đều trên vòng D_{p}, hệ số vật liệu thép γ_{m} = ",
+    s44p1: (ecu, epu) => `Moment kháng uốn cực hạn xác định từ biểu đồ tương tác M-N, tính theo cách dùng cho cọc bê tông đúc sẵn của JIS A 5373 (Phụ lục E, cũng là nguồn của TCVN 7888 Bảng 5) và sổ tay COPITA 2009: tiết diện phẳng, bê tông không chịu kéo. Trạng thái cực hạn là khi thớ bê tông chịu nén ngoài cùng đạt ε_{cu} = ${ecu} hoặc thép PC chịu kéo đạt ε_{pu} = ${epu}.`,
+    s44p2: "Quan hệ ứng suất – biến dạng của vật liệu. Ứng suất trước được xét bằng cách dời gốc: thép PC kéo sẵn σ_{pe}/E_{p}, bê tông nén sẵn σ_{ce}/E_{c}.",
+    s44w: (gm, auto) => `σ_{c}, ε_{c} là ứng suất, biến dạng nén của bê tông; σ_{pi}, ε_{pi} là ứng suất, biến dạng kéo của thép PC lớp i; A_{pi} là diện tích thép lớp i (thép quy đổi thành 40 thanh đều trên vòng D_{p}, tương đương ống thành mỏng); y là khoảng cách tới trọng tâm cọc. Diện tích bê tông trừ phần thép chiếm chỗ. Hệ số vật liệu thép γ_{m} = ${gm}${gm === 1 ? " (JIS không dùng hệ số vật liệu)" : ""}.${auto ? " ε_{cu} lấy theo COPITA: 0.0025 với PHC Fc85 và PC, 0.00265 với PHC Fc105." : ""}`,
     figMN: "Hình 2. Biểu đồ tương tác M-N trạng thái cực hạn",
     mnHead: ["Điểm", "Lực dọc N (kN)", "Trục trung hòa x (mm)", "Moment M (kNm)"],
-    muChk: (ratio, req, cls, ok) => `Giá trị moment kháng uốn cực hạn tính toán không được nhỏ hơn ${req} lần moment kháng uốn nứt cho cọc loại ${cls}: M_{u}/M_{cr} = ${ratio} — **${ok ? "Thỏa mãn" : "Không thỏa TCVN"}**.`,
+    muChk: (ratio, req, cls, ok, table, mcr) => table
+      ? `Theo TCVN 7888:2014 mục 6.6, moment uốn gãy không nhỏ hơn ${req} lần moment uốn nứt quy định ở Bảng 1 cho cọc loại ${cls} (M_{cr,tc} = ${mcr} kNm): M_{u}/M_{cr,tc} = ${ratio} — **${ok ? "Thỏa mãn" : "Không thỏa TCVN"}**.`
+      : `Đường kính không có trong Bảng 1 nên so với moment nứt tính toán: M_{u}/M_{cr} = ${ratio} ≥ ${req} — **${ok ? "Thỏa mãn" : "Không thỏa TCVN"}**.`,
     s5: "KIỂM TRA NỨT KHI CẨU LẮP, VẬN CHUYỂN CỌC",
     s5p: (L, n, SF) => `Chiều dài cọc L_{c} = ${L} m, số lớp cọc chất chồng n = ${n}, hệ số an toàn yêu cầu [K] = ${SF}. Trọng lượng 1 m dài cọc q_{c} = A_{o}·γ_{bt}:`,
     trHead: ["Trường hợp", "Moment (kNm)", "K = M_{cr}/M", "Đánh giá"],
@@ -114,12 +116,14 @@ const T = {
     kMcr: (k) => `k_{cr} = ${k} is the adjustment factor for the cracking moment (as in the original calculation sheet).`,
     mcrChk: (m, s, cls, r, ok) => `Compared with the specified cracking moment for class ${cls}: M_{cr,tc} = ${s} kNm; M_{cr}/M_{cr,tc} = ${r} — **${ok ? "Satisfied" : "Not satisfied"}**.`,
     s44: "Ultimate flexural capacity of the pile",
-    s44p1: "The ultimate bending moment is determined from the M–N interaction diagram, assuming that at the ultimate limit state the concrete strain reaches the allowable ultimate strain ε_{cu} = ",
-    s44p2: "The pile cross-section is divided into layers and the ultimate N–M combinations are determined as follows:",
-    s44w: "A_{si} is the area of PC-bars in layer i; f_{si} is the stress in PC-bars of layer i; y is the distance from the centroid of the concrete compression force to the pile centroid; the equivalent compression block has depth 0.9x and stress 0.85σ_{cu}; the PC-bars are converted into 40 equal bars evenly spaced on D_{p}, steel material factor γ_{m} = ",
+    s44p1: (ecu, epu) => `The ultimate bending moment is taken from the M–N interaction diagram, computed by the method used for precast concrete piles in JIS A 5373 (Annex E, also the source of TCVN 7888 Table 5) and the COPITA 2009 manual: plane sections, no concrete tension. The ultimate state is reached when the extreme compression fibre reaches ε_{cu} = ${ecu} or the PC-bar reaches ε_{pu} = ${epu} in tension.`,
+    s44p2: "Material stress–strain relations. Prestress is included by shifting the origin: the PC-bar is pre-strained by σ_{pe}/E_{p} in tension and the concrete by σ_{ce}/E_{c} in compression.",
+    s44w: (gm, auto) => `σ_{c}, ε_{c} are the concrete compressive stress and strain; σ_{pi}, ε_{pi} are the tensile stress and strain of PC-bar layer i; A_{pi} is the area of layer i (PC-bars converted into 40 equal bars on D_{p}, equivalent to a thin tube); y is the distance to the pile centroid. The concrete area excludes the bar holes. Steel material factor γ_{m} = ${gm}${gm === 1 ? " (JIS uses no material factor)" : ""}.${auto ? " ε_{cu} follows COPITA: 0.0025 for PHC Fc85 and PC, 0.00265 for PHC Fc105." : ""}`,
     figMN: "Figure 2. Ultimate M-N interaction diagram",
     mnHead: ["Point", "Axial force N (kN)", "Neutral axis x (mm)", "Moment M (kNm)"],
-    muChk: (ratio, req, cls, ok) => `The calculated ultimate bending moment shall not be less than ${req} times the cracking moment for class ${cls}: M_{u}/M_{cr} = ${ratio} — **${ok ? "Satisfied" : "Not satisfied"}**.`,
+    muChk: (ratio, req, cls, ok, table, mcr) => table
+      ? `Per TCVN 7888:2014 clause 6.6, the breaking moment shall not be less than ${req} times the cracking moment of Table 1 for class ${cls} (M_{cr,tc} = ${mcr} kNm): M_{u}/M_{cr,tc} = ${ratio} — **${ok ? "Satisfied" : "Not satisfied"}**.`
+      : `The diameter is not in Table 1, so the calculated cracking moment is used: M_{u}/M_{cr} = ${ratio} ≥ ${req} — **${ok ? "Satisfied" : "Not satisfied"}**.`,
     s5: "CRACKING CHECK DURING LIFTING AND TRANSPORTATION",
     s5p: (L, n, SF) => `Pile length L_{c} = ${L} m, number of stacked layers n = ${n}, required safety factor [K] = ${SF}. Self-weight per metre q_{c} = A_{o}·γ_{c}:`,
     trHead: ["Case", "Moment (kNm)", "K = M_{cr}/M", "Assessment"],
@@ -155,12 +159,12 @@ export function checkText(r, chk, lang) {
 
 export function r5Tension(r,lang="vi") {
   const en=lang==="en",d=r.mn.demand;
-  const note=en?"Negative N denotes tension. The extension beyond −Ts uses the R5 steel law. It is not an allowable tensile load under TCVN 7888. Verify anchorage and joints separately."
-    :"N âm là kéo. Đoạn sau −Ts dùng quan hệ ứng suất của thép R5. Nmin không phải tải kéo cho phép theo TCVN 7888. Kiểm tra riêng neo và mối nối.";
+  const note=en?"Negative N denotes tension. The branch beyond −Ts uses the PC-bar law up to ε_{pu}. Nmin is not an allowable tensile load under TCVN 7888. Verify anchorage and joints separately."
+    :"N âm là kéo. Đoạn sau −Ts dùng quan hệ ứng suất của thép PC tới ε_{pu}. Nmin không phải tải kéo cho phép theo TCVN 7888. Kiểm tra riêng neo và mối nối.";
   const lines=[{t:"note",s:note},{t:"eq",lines:["N_{min} = −A_{p}·σ_{pu}/(1000·γ_{m}) = "+fmt(r.mn.Nmin)+" kN"]}];
-  if (r.mn.originalMax != null) lines.push({t:"note",s:en
-    ?`Compression end: the curve continues from the last point of the original sheet (AB39, N = ${fmt(r.mn.originalMax,1)} kN) to N_{0} = ${fmt(r.mn.Nmax,1)} kN as x tends to infinity (uniform compression, M = 0).`
-    :`Đầu nén: đường cong nối tiếp từ điểm cuối của bảng tính gốc (AB39, N = ${fmt(r.mn.originalMax,1)} kN) tới N_{0} = ${fmt(r.mn.Nmax,1)} kN khi x tiến tới vô cùng (nén đều, M = 0).`});
+  lines.push({t:"note",s:en
+    ?`Both ends of the curve close at M = 0: N_{min} with all PC-bars at ε_{pu}, and N_{0} = ${fmt(r.mn.Nmax,1)} kN with the whole section at ε_{cu} (uniform compression).`
+    :`Hai đầu đường cong khép về M = 0: N_{min} khi toàn bộ thép PC đạt ε_{pu}, và N_{0} = ${fmt(r.mn.Nmax,1)} kN khi toàn tiết diện đạt ε_{cu} (nén đều).`});
   if(d){
     const label=d.limit==null?(en?"Outside N range":"Ngoài miền N"):d.M>d.limit?(en?"Moment exceeded":"Vượt M"):(en?"Inside curve":"Trong đường bao");
     const axial=d.exceedsTs?(en?"Beyond −Ts":"Vượt mốc −Ts"):"—";
@@ -281,14 +285,16 @@ export function buildReport(r, info, lang = "vi") {
   if (r.checks.Mcr) B.push({ t: "p", s: L.mcrChk(f(r.Mcr, 1), f(r.std.Mcr, 1), r.cls, f(r.checks.Mcr.ratio, 2), r.checks.Mcr.ok) });
 
   B.push({ t: "h2", s: `4.4. ${L.s44}` });
-  B.push({ t: "p", s: `${L.s44p1}${p.eps_cu}.` });
+  B.push({ t: "p", s: L.s44p1(f(r.ecu, 5), p.eps_pu) });
   B.push({ t: "p", s: L.s44p2 });
   B.push({ t: "eq", lines: [
-    `N_{u} = 0.85σ_{cu}A_{c} + ΣA_{si}f_{si}`,
-    `M_{u} = 0.85σ_{cu}A_{c}y + ΣA_{si}f_{si}(0.5h − d_{i})`,
+    `σ_{c} = E_{c}ε_{c} (ε_{c} ≤ σ_{cu}/E_{c});   σ_{c} = σ_{cu} = ${f(r.fcu, 1)} MPa (σ_{cu}/E_{c} < ε_{c} ≤ ε_{cu})`,
+    `σ_{p} = E_{p}ε_{p} (ε_{p} ≤ σ_{py}/E_{p});   σ_{p} = σ_{py} + (σ_{pu} − σ_{py})·\\f{ε_{p} − σ_{py}/E_{p}}{0.015 − σ_{py}/E_{p}} (ε_{p} ≤ 0.015);   σ_{p} = σ_{pu} (ε_{p} ≤ ε_{pu})`,
+    `σ_{py} = ${f(r.fpy, 0)} MPa;   σ_{pu} = ${f(r.fpu, 0)} MPa;   ε_{pi} = σ_{pe}/E_{p} + σ_{ce}/E_{c} − ε_{c}(y_{i}) = ${f(r.spe / r.Ep + r.sce / r.Ec, 5)} − ε_{c}(y_{i})`,
+    `N = ∫σ_{c}dA − ΣA_{pi}σ_{pi}/γ_{m};   M = ∫σ_{c}y dA − ΣA_{pi}σ_{pi}y_{i}/γ_{m}`,
   ] });
   B.push({ t: "p", s: L.where });
-  B.push({ t: "li", s: `${L.s44w}${p.gms}.` });
+  B.push({ t: "li", s: L.s44w(p.gms, r.ecuAuto) });
   B.push({ t: "fig", fig: mnFigure(r, lang), caption: L.figMN, width: 165 });
   B.push(...r5Tension(r,lang));
   const mnRows = r.mn.points.map((pt, i) => ({
@@ -296,7 +302,7 @@ export function buildReport(r, info, lang = "vi") {
     cells: [String(i + 1), f(pt.N, 1), f(pt.x, 1), f(pt.M, 1)],
   }));
   B.push({ t: "table", cols: [20, 50, 50, 50], align: ["c", "r", "r", "r"], head: L.mnHead, rows: mnRows, keep: true });
-  B.push({ t: "p", s: L.muChk(f(r.checks.Mu.ratio, 2), r.std.ratio, r.cls, r.checks.Mu.ok) });
+  B.push({ t: "p", s: L.muChk(f(r.checks.Mu.ratio, 2), r.std.ratio, r.cls, r.checks.Mu.ok, r.checks.Mu.ref === "table", f(r.std.Mcr, 1)) });
 
   // 5 ------------------------------------------------------------------
   B.push({ t: "h1", s: `5. ${L.s5}` });

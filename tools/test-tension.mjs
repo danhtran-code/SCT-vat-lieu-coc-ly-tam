@@ -14,6 +14,7 @@ close(r.mn.Nmin,-r.Ap*r.fpu/r.p.gms/1000);
 assert.equal(r.mn.points[0].M,0);
 // x = null ở điểm cuối nghĩa là x → ∞ (nén đều, M = 0)
 for(const pt of r.mn.points.slice(1))close(sectionForces(pt.x ?? Infinity,r,r.p).N,pt.N);
+close(sectionForces(-Infinity,r,r.p).N,r.mn.Nmin);
 assert.equal(r.mn.points.at(-1).M,0);
 assert.equal(calculate({r5N:r.mn.Nmin-1}).mn.demand.limit,null);
 assert.equal(calculate({r5N:r.mn.Nmin}).mn.demand.limit,0);

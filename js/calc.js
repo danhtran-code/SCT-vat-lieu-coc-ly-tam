@@ -1,7 +1,8 @@
 // Tính toán sức chịu tải vật liệu cọc bê tông ly tâm ứng lực trước theo TCVN 7888:2014.
 // Mô hình gốc từ file Excel "SCTVL coc ly tam theo TCVN7888 R5 2.xlsm":
 //   - sheet "Bang tinh"  : các đại lượng hình học, ứng suất, khả năng chịu lực
-//   - sheet "M-N Curves" + macro VBA Chay_M_N_Curves (Goal Seek) : đường cong M-N cực hạn, Mu
+// Đường cong M-N cực hạn và Mu tính theo cách của JIS A 5373 / COPITA (xem phần M-N),
+// không theo sheet "M-N Curves" của file gốc.
 // Đơn vị: mm, MPa, kN, kNm (như file gốc).
 
 import { DP, SECTION, MCR_STD, Q_STD, SCE_STD, MU_RATIO, lookup } from "./data.js";
@@ -30,8 +31,9 @@ export const DEFAULTS = {
   kMcr: 0.8,         // Hệ số điều chỉnh Mcr (ô K45 trong file gốc)
   kMu: 1,            // Hệ số điều chỉnh Mu (ô K46)
   kRa: 1,            // Hệ số điều chỉnh Ral (ô K48)
-  gms: 1.05,         // Hệ số vật liệu thép khi tính M-N
-  eps_cu: 0.003,     // Biến dạng cực hạn của bê tông
+  gms: 1,            // Hệ số vật liệu thép khi tính M-N (JIS/COPITA: không dùng hệ số)
+  eps_cu: null,      // Biến dạng cực hạn của bê tông — để trống: 0,0025 (σcu < 105), 0,00265 (σcu ≥ 105)
+  eps_pu: 0.05,      // Biến dạng cực hạn của thép PC
   L: 19,             // Chiều dài cọc (m)
   layers: 1,         // Số lớp cọc chất chồng
   SF: 1.6,           // Hệ số an toàn khi cẩu/xếp cọc
@@ -151,13 +153,17 @@ export function calculate(input) {
     ro, ri, r, rp, Ao, Ap, Ac, n, Ie, Ze,
     spi, spt, scpt, dsr, dspsi, spe, sce, sceDev,
     Mcr, pileType, alpha, Ral, Ras, Pmax, RalR5, Ts, I, So, phi, Qs, std,
+    ecu: isNum(p.eps_cu) ? num(p.eps_cu) : epsCuAuto(fcu), ecuAuto: !isNum(p.eps_cu),
   };
+  p.eps_cu = base.ecu; // giá trị thực dùng, để báo cáo và Excel hiển thị
 
   // ---------------------------------------------------------------- M-N cực hạn
-  if (!(p.gms>0 && fpu>0 && Ap>0 && Ts>0 && Ts<Ap*fpu/p.gms/1000 && p.eps_cu>sce/Ec))
+  if (!(p.gms>0 && fpu>0 && Ap>0 && Ts>0 && Ts<Ap*fpu/p.gms/1000 && base.ecu>sce/Ec))
     errors.push("Kiểm tra thép PC, hệ số γm, biến dạng và ứng suất hữu hiệu. Cần 0 < Ts < Ap·σpu/γm.");
+  if (!(fpy>0 && fpy<fpu && fpy/Ep<0.015 && p.eps_pu>0.015 && p.eps_pu>spe/Ep+sce/Ec))
+    errors.push("Kiểm tra thép PC cho M-N: cần σpy < σpu, σpy/Ep < 0,015 và εpu > 0,015.");
   const mn = errors.length ? null : mnCurve(base, p);
-  if (mn && (!(mn.Nmax>0 && mn.originalMax>0 && mn.originalMax<mn.Nmax) ||
+  if (mn && (!(mn.Nmax>0 && mn.Nmin<0) ||
       mn.points.some(pt=>!Number.isFinite(pt.M) || pt.M<0)))
     errors.push("Không xác định được nhánh nén R5. Kiểm tra tiết diện, vật liệu và ứng suất trước.");
   const Mu = mn ? mn.Mu * num(p.kMu) : NaN;
@@ -183,7 +189,10 @@ export function calculate(input) {
   const checks = {
     sce: { ratio: sceDev, ok: !(sceDev < -0.05) },
     Mcr: std.Mcr === null ? null : { ratio: Mcr / std.Mcr, ok: Mcr / std.Mcr >= 1 },
-    Mu: { ratio: Mu / Mcr, ok: Mu / Mcr >= std.ratio },
+    // TCVN 7888 §6.6 và JIS A 5373 E.1: Mu ≥ k·Mcr của Bảng 1. Ngoài bảng mới dùng Mcr tính toán.
+    Mu: std.Mcr === null
+      ? { ratio: Mu / Mcr, ok: Mu / Mcr >= std.ratio, ref: "calc" }
+      : { ratio: Mu / std.Mcr, ok: Mu / std.Mcr >= std.ratio, ref: "table" },
     Qs: std.Q === null ? null : { ratio: Qs / std.Q, ok: Qs / std.Q >= 1 },
     M1: { ratio: Mcr / M1, ok: Mcr / M1 > SF },
     M2: { ratio: Mcr / M2, ok: Mcr / M2 > SF },
@@ -194,111 +203,157 @@ export function calculate(input) {
 }
 
 // ====================================================================== M-N
-// Sheet "M-N Curves": tiết diện thép quy đổi thành 40 thanh đều nhau trên vòng Dp
-// (20 cặp đối xứng), bê tông vùng nén dạng khối chữ nhật 0.85σcu trên chiều sâu 0.9x,
-// biến dạng bê tông thớ ngoài εcu = 0.003. Với mỗi lực dọc N, tìm x sao cho
-// ΣF = N (Goal Seek trong macro) rồi lấy M.
+// Mô men cực hạn theo cách tính thông dụng cho cọc bê tông đúc sẵn của Nhật
+// (COPITA, "既製コンクリート杭－基礎構造設計マニュアル－建築編", 2009; dùng trong
+// BRI, báo cáo 195, mục 2.3.3, và JP S-601-05 mục 3-1). Đây là cơ sở các giá trị
+// Mu trong JIS A 5373 Phụ lục E, chép lại ở TCVN 7888:2014 Bảng 5.
+//   - Tiết diện phẳng; bê tông không chịu kéo.
+//   - Bê tông: song tuyến, tăng theo Ec tới σcu rồi giữ σcu tới εcu (không có hệ số 0,85).
+//   - Thép PC: ba đoạn, Ep tới σpy, tuyến tính tới σpu tại ε = 0,015, giữ σpu tới εpu.
+//   - Ứng suất trước: dời gốc quan hệ ứng suất – biến dạng. Thép kéo sẵn σpe/Ep,
+//     bê tông nén sẵn σce/Ec.
+//   - Trạng thái cực hạn: thớ bê tông ngoài cùng đạt εcu hoặc thép PC đạt εpu.
+// Thép quy đổi thành 40 thanh đều trên vòng Dp (tương đương ống thành mỏng).
+// Biến x là độ sâu trục trung hòa thật (tổng biến dạng bê tông bằng 0), tính từ
+// thớ nén. x âm: toàn tiết diện chịu kéo. x = ±∞: biến dạng đều.
 
 const NBAR = 40;
+const EPS_PU2 = 0.015; // biến dạng thép khi đạt σpu (COPITA, JP S-601 Hình 2)
 
-export function sectionForces(x, s, p) {
-  const R = s.Do / 2;              // V73 / L6/2
-  const Ri = s.Di / 2;             // V74
-  const EpG = s.Ep;                // MPa
-  const gm = num(p.gms);
-  const fpu = s.fpu;
-  const eps_pt = s.spt / EpG;      // H45: biến dạng căng trước (dùng σpt)
-  const eps_ce = s.sce / s.Ec;     // T45
-  const epsTop = num(p.eps_cu) - eps_ce; // V45
-
-  // luật ứng suất – biến dạng thép DƯL (F61, G61, I61)
-  const e1 = (0.8 * fpu) / EpG / gm;
-  const F61 = (0.8 * fpu) / gm;
-  const G61 = ((0.2 * fpu) / gm) / (0.005 + (0.2 * fpu) / EpG / gm);
-  const fmax = fpu / gm;
-
-  // Khi độ cong bằng 0, tất cả thanh có cùng biến dạng. Dùng cùng luật
-  // ứng suất ở giới hạn này để tránh chia vô cực cho vô cực.
-  const uniform = x === Infinity;
-  const Abar = s.Ap / NBAR;
-  let Fs = 0, Ms = 0; // kN, kNmm
-  const bars = [];
-  for (let i = 1; i <= NBAR / 2; i++) {
-    const y = (s.Dp / 2) * Math.cos((Math.PI / NBAR) * (2 * i - 1));
-    const strain = -eps_pt + (uniform ? epsTop : epsTop * (y + x - R) / x);
-    let f = 0;
-    if (strain < 0) {
-      f = strain > -e1 ? strain * EpG : Math.max(-fmax, -F61 - G61 * (-strain - e1));
-    }
-    const F = (f * Abar * 2) / 1000;
-    Fs += F;
-    Ms += F * y;
-    bars.push({ y, strain, f, F });
-  }
-
-  // bê tông: hình viên phân ngoài trừ hình viên phân trong (V73..Y82)
-  const a = R - 0.9 * x;
-  const seg = (rad) => {
-    const c = Math.min(1, Math.max(-1, a / rad));
-    const th = 2 * Math.acos(c);
-    const chord = 2 * Math.sqrt(Math.max(0, rad * rad - a * a));
-    const A = (rad * rad) / 2 * (th - Math.sin(th));
-    const yb = A > 0 ? chord ** 3 / 12 / A : 0;
-    return { th, chord, A, y: yb };
-  };
-  const out = seg(R);
-  const blk = 0.9 * x;
-  const sw = blk < R - Ri ? 0 : blk > R + Ri ? 2 : 1;
-  const inn = sw === 0 ? { th: 0, chord: 0, A: 0, y: 0 }
-    : sw === 2 ? { th: 2 * Math.PI, chord: 0, A: Math.PI * Ri * Ri, y: 0 }
-    : seg(Ri);
-  const Acomp = uniform ? s.Ao : out.A - inn.A;
-  if (uniform) Ms = 0; // đối xứng qua tâm
-  const yc = Acomp > 0 ? (out.A * out.y - inn.A * inn.y) / Acomp : 0;
-  const fc = 0.85 * s.fcu;
-  const Fc = (fc * Acomp) / 1000;
-
-  return { N: Fc + Fs, M: (Fc * yc + Ms) / 1000, Fc, yc, Acomp, Fs, Ms, bars, x };
+/** εcu theo COPITA: PHC Fc85 và PC 0,0025; PHC Fc105 0,00265. */
+export function epsCuAuto(fcu) {
+  return fcu >= 105 ? 0.00265 : 0.0025;
 }
 
-/** Tìm x (mm) để ΣF = N bằng chia đôi (thay cho Goal Seek). */
-export function solveX(N, s, p) {
-  const F = (x) => sectionForces(x, s, p).N;
-  let lo = 1e-6, hi = s.Do;
-  if (F(lo) > N) return NaN;
-  let guard = 0;
-  while (F(hi) < N) {
-    hi *= 2;
-    if (++guard > 40) return NaN;
+/** Các đại lượng vật liệu dùng chung cho mô hình M-N. */
+function mnModel(s, p) {
+  const gm = num(p.gms);
+  const ecu = s.ecu, epu = num(p.eps_pu);
+  const fc = s.fcu, ecy = fc / s.Ec;
+  const fpy = s.fpy / gm, fpu = s.fpu / gm, epy = s.fpy / s.Ep;
+  const pseps = s.spe / s.Ep + s.sce / s.Ec; // biến dạng kéo của thép khi bê tông về 0
+  const R = s.Do / 2, Ri = s.Di / 2, rp = s.Dp / 2;
+  const dbar = R + rp; // độ sâu thanh thép xa nhất
+  const steel = (e) => { // e > 0: kéo
+    const a = Math.abs(e);
+    const f = a <= epy ? s.Ep * a / gm
+      : a <= EPS_PU2 ? fpy + (fpu - fpy) * (a - epy) / (EPS_PU2 - epy) : fpu;
+    return Math.sign(e) * f;
+  };
+  const conc = (e) => (e <= 0 ? 0 : e < ecy ? s.Ec * e : fc);
+  const ys = Array.from({ length: NBAR / 2 }, (_, i) => rp * Math.cos((Math.PI / NBAR) * (2 * i + 1)));
+  return { gm, ecu, epu, fc, ecy, pseps, R, Ri, rp, dbar, steel, conc, ys, Abar: s.Ap / NBAR };
+}
+
+// Bề rộng vành khăn tại độ sâu d (tính từ thớ nén).
+function width(d, R, Ri) {
+  const y = R - d;
+  const w = (r) => (Math.abs(y) < r ? 2 * Math.sqrt(r * r - y * y) : 0);
+  return w(R) - w(Ri);
+}
+
+// ∫ f(d)·b(d) dd và ∫ f(d)·b(d)·(R − d) dd trên [a, b], Simpson từng đoạn
+// tách tại mép trong, mép ngoài và điểm chuyển đàn hồi – dẻo.
+function integrate(f, a, b, m) {
+  const cuts = [a, b, m.R - m.Ri, m.R + m.Ri].filter((v) => v >= a && v <= b).sort((u, v) => u - v);
+  let F = 0, M = 0;
+  for (let k = 0; k + 1 < cuts.length; k++) {
+    const lo = cuts[k], hi = cuts[k + 1];
+    if (hi - lo < 1e-12) continue;
+    const n = 64, h = (hi - lo) / n;
+    for (let i = 0; i <= n; i++) {
+      const d = lo + i * h;
+      const wgt = (i === 0 || i === n ? 1 : i % 2 ? 4 : 2) * h / 3;
+      const q = f(d) * width(d, m.R, m.Ri) * wgt;
+      F += q; M += q * (m.R - d);
+    }
   }
+  return { F, M };
+}
+
+/** Độ cong φ (1/mm) và biến dạng thớ nén khi trục trung hòa ở độ sâu x. */
+function curvature(x, m) {
+  const phiS = x < m.dbar ? (m.epu - m.pseps) / (m.dbar - x) : Infinity; // thép đạt εpu
+  const phiC = x > 0 ? m.ecu / x : Infinity;                              // bê tông đạt εcu
+  const phi = Math.min(phiS, phiC);
+  return { phi, mode: phiC <= phiS ? "concrete" : "steel" };
+}
+
+export function sectionForces(x, s, p) {
+  const m = mnModel(s, p);
+  // biến dạng nén tổng của bê tông tại độ sâu d
+  let ec, mode, phi = 0;
+  if (x === Infinity) { ec = () => m.ecu; mode = "concrete"; }
+  else if (x === -Infinity) { ec = () => m.pseps - m.epu; mode = "steel"; }
+  else { ({ phi, mode } = curvature(x, m)); ec = (d) => phi * (x - d); }
+
+  // bê tông: chỉ vùng nén [0, min(x, Do)]; tách tại điểm đạt εcy
+  let Fc = 0, Mc = 0;
+  const top = Math.min(Number.isFinite(x) ? x : x > 0 ? s.Do : 0, s.Do);
+  if (top > 0) {
+    const cuts = [0, top];
+    if (phi > 0) { const dy = x - m.ecy / phi; if (dy > 0 && dy < top) cuts.splice(1, 0, dy); }
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      const r = integrate((d) => m.conc(ec(d)), cuts[k], cuts[k + 1], m);
+      Fc += r.F; Mc += r.M;
+    }
+  }
+
+  // thép PC (20 cặp đối xứng); trừ phần bê tông bị thanh thép chiếm chỗ
+  let Fs = 0, Ms = 0;
+  const bars = [];
+  for (const y of m.ys) for (const yy of [y, -y]) {
+    const e = ec(m.R - yy);
+    const strain = m.pseps - e;       // kéo dương
+    const f = m.steel(strain);
+    const F = (-f * m.Abar - m.conc(e) * m.Abar) / 1000; // kN, nén dương
+    Fs += F; Ms += F * yy;
+    bars.push({ y: yy, strain, f, F });
+  }
+  const N = Fc / 1000 + Fs;
+  const M = (Mc / 1000 + Ms) / 1000;
+  const yc = Fc > 0 ? Mc / Fc : 0;
+  return { N, M: Math.abs(M) < 1e-12 ? 0 : M, Fc: Fc / 1000, yc, Fs, Ms, bars, x, phi, mode,
+    epsTop: ec(0), epsSteel: Math.max(...bars.map((b) => b.strain)) };
+}
+
+const toX = (t, Do) => Do * Math.tan((Math.PI / 2) * t);
+
+/** Tìm độ sâu trục trung hòa x (mm) để ΣF = N bằng chia đôi. */
+export function solveX(N, s, p) {
+  const F = (t) => sectionForces(toX(t, s.Do), s, p).N;
+  let lo = -1 + 1e-12, hi = 1 - 1e-12;
+  if (!(F(lo) < N && F(hi) > N)) return NaN;
   for (let it = 0; it < 200; it++) {
     const mid = 0.5 * (lo + hi);
     if (F(mid) < N) lo = mid; else hi = mid;
-    if (hi - lo < 1e-10 * hi) break;
+    if (hi - lo < 1e-13) break;
   }
-  return 0.5 * (lo + hi);
+  return toX(0.5 * (lo + hi), s.Do);
 }
 
 export function mnCurve(s, p) {
-  const originalMin = -s.Ts;                                              // AB38
-  const originalMax = (0.85 * s.fcu * s.Ac) / 1000 - (s.spt * s.Ap) / 1000; // AB39
-  // AB39 là điểm lấy mẫu cuối của Excel. R5 dùng diện tích khối nén
-  // nguyên vành ở x → ∞. Nmax này độc lập với Ral, Ras của Phụ lục B.
-  const Nmax = sectionForces(Infinity,s,p).N;
+  const Nmin = sectionForces(-Infinity, s, p).N; // thép đều tại εpu: −Ap·σpu/γm
+  const Nmax = sectionForces(Infinity, s, p).N;  // bê tông đều tại εcu
   const Ns = [];
-  // x → 0: compression block vanishes, all equivalent bars reach fpu/γm.
-  const Nmin = -s.Ap * s.fpu / p.gms / 1000;
-  const count = Nmin < originalMin ? 12 : 0;
-  for (let i = 0; i < count; i++) Ns.push(Nmin + i*(originalMin-Nmin)/count);
-  for (let i = 0; i <= 3; i++) Ns.push(originalMin * ((3-i)/3) || 0);
-  for (let j = 1; j <= 12; j++) Ns.push(originalMax * (j/12));
-  for (let j = 1; j < 12; j++) Ns.push(originalMax + (Nmax-originalMax)*(j/12));
-  const points = Ns.map((N) => {
-    if (N === Nmin) return { N, x:0, M:0 };
+  for (let i = 1; i <= 16; i++) Ns.push(i === 16 ? 0 : Nmin * (16 - i) / 16);
+  for (let j = 1; j < 24; j++) Ns.push(Nmax * j / 24);
+  Ns.push(Nmax * 0.99); // khép mượt về M = 0 ở đầu nén
+  const points = [{ N: Nmin, x: null, M: 0 }, ...Ns.map((N) => {
     const x = solveX(N, s, p);
     const r = Number.isFinite(x) ? sectionForces(x, s, p) : null;
-    return { N, x, M: r ? r.M : NaN };
-  });
-  points.push({N:Nmax, x:null, M:0});
-  return { Nmin, Nmax, points, originalMin, originalMax, Mu: points[count+3].M };
+    return { N, x, M: r ? r.M : NaN, mode: r?.mode };
+  }), { N: Nmax, x: null, M: 0 }];
+  const i0 = points.findIndex((pt) => pt.N === 0);
+  return { Nmin, Nmax, points, originalMin: -s.Ts, Mu: points[i0].M };
+}
+
+/** Trạng thái lưu từ bản cũ (mô hình R5: γm = 1,05, εcu = 0,003) chuyển sang mặc định mới. */
+export function migrateR5(inp) {
+  const q = { ...inp };
+  if (!("eps_pu" in q)) {
+    if (q.gms === 1.05) q.gms = DEFAULTS.gms;
+    if (q.eps_cu === 0.003) q.eps_cu = null;
+  }
+  return q;
 }

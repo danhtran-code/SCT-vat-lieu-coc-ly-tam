@@ -78,7 +78,7 @@ export async function exportXlsx(r, info, lang = "vi") {
   const checkF = {
     sce: ["({sce}-{std.sce})/{std.sce}", "F#>=-0.05", vi ? "Không thỏa" : "Not satisfied", "0.0%"],
     Mcr: ["{Mcr}/{std.Mcr}", "F#>=1", NOK, "0.00"],
-    Mu: ["{Mu}/{Mcr}", "F#>={std.ratio}", NOK, "0.00"],
+    Mu: [r.checks.Mu.ref === "table" ? "{Mu}/{std.Mcr}" : "{Mu}/{Mcr}", "F#>={std.ratio}", NOK, "0.00"],
     Qs: ["{Qs}/{std.Q}", "F#>=1", NOK, "0.00"],
     M1: ["{Mcr}/{M1}", "F#>{SF}", vi ? "Không đảm bảo – không cẩu móc C 2 đầu" : NOK2, "0.00"],
     M2: ["{Mcr}/{M2}", "F#>{SF}", NOK2, "0.00"],
@@ -138,8 +138,8 @@ export async function exportXlsx(r, info, lang = "vi") {
   mn.getCell("A1").font = { bold: true, size: 12, color: { argb: BLUE } };
   mn.mergeCells("A2:D3");
   mn.getCell("A2").value = vi
-    ? `εcu = ${r.p.eps_cu}; vùng nén 0.85σcu trên 0.9x; thép quy đổi 40 thanh trên vòng Dp; γm thép = ${r.p.gms}. N âm là kéo. Nmin = −Ap·σpu/γm (mô hình R5).`
-    : `εcu = ${r.p.eps_cu}; stress block 0.85σcu over 0.9x; PC-bars converted to 40 bars on Dp; steel γm = ${r.p.gms}. Negative N denotes tension. Nmin = −Ap·σpu/γm (R5 model).`;
+    ? `JIS A 5373 / COPITA: bê tông song tuyến tới σcu, εcu = ${r.ecu}; thép PC ba đoạn σpy → σpu tại 0.015, εpu = ${r.p.eps_pu}; ứng suất trước bằng dời gốc; 40 thanh quy đổi trên vòng Dp; γm thép = ${r.p.gms}. x là độ sâu trục trung hòa. N âm là kéo. Nmin = −Ap·σpu/γm.`
+    : `JIS A 5373 / COPITA: bilinear concrete to σcu, εcu = ${r.ecu}; trilinear PC-bar σpy to σpu at 0.015, εpu = ${r.p.eps_pu}; prestress by origin shift; 40 equivalent bars on Dp; steel γm = ${r.p.gms}. x is the neutral-axis depth. Negative N denotes tension. Nmin = −Ap·σpu/γm.`;
   mn.getCell("A2").alignment = { wrapText: true, vertical: "top" };
   mn.getCell("A2").font = { size: 9, italic: true };
   const mh = mn.getRow(4);

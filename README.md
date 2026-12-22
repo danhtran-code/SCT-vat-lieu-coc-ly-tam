@@ -37,7 +37,8 @@ theo TCVN 7888:2014 và xuất báo cáo **PDF** hoặc **Excel** (tiếng Việ
 Chạy hoàn toàn trên trình duyệt: không cần cài đặt, không có máy chủ, số liệu không gửi đi đâu.
 
 Bản web được chuyển từ bảng tính `SCTVL coc ly tam theo TCVN7888 R5` (sheet *Bang tinh*,
-*Bang tra*, *M-N Curves*, *TM*, *Report_E* và macro Goal Seek tính Mu).
+*Bang tra*, *TM*, *Report_E*). Riêng đường cong M-N và Mu tính lại theo JIS A 5373 / COPITA
+(xem dưới), không theo sheet *M-N Curves* của file gốc.
 
 ## Tính được gì
 
@@ -47,13 +48,26 @@ Bản web được chuyển từ bảng tính `SCTVL coc ly tam theo TCVN7888 R5
 | Ứng suất trước | σpi, σpt, σcpt, tổn hao do chùng Δσr, do co ngót – từ biến Δσpψ, σpe, σce |
 | Dọc trục | Ral, Ras, Pmax, Ts |
 | Cắt | Qs (công thức Hiệp hội Bê tông Nhật Bản) |
-| Uốn | Mcr, đường cong tương tác M-N cực hạn (16 điểm Excel và 12 điểm bổ sung phía kéo), Mu tại N = 0 |
+| Uốn | Mcr, đường cong tương tác M-N cực hạn (từ kéo đều tới nén đều), Mu tại N = 0 |
 | Cẩu lắp, vận chuyển | M1 (móc C hai đầu), M2 (xếp chồng kê L/5), M3 (cẩu 1 điểm L/3) |
-| Kiểm tra với TCVN 7888 | σce, Mcr, Mu/Mcr, Qs so với bảng quy định theo cấp tải A / AB / B / C |
+| Kiểm tra với TCVN 7888 | σce, Mcr, Mu ≥ k·Mcr (Bảng 1, mục 6.6), Qs so với bảng quy định theo cấp tải A / AB / B / C |
 
-Mu được tính như macro của file gốc: thép quy đổi thành 40 thanh trên vòng Dp, khối ứng suất
-bê tông 0.85σcu trên chiều sâu 0.9x, εcu = 0.003; với mỗi lực dọc N tìm trục trung hoà x
-(file Excel dùng Goal Seek, bản web dùng phương pháp chia đôi).
+Mu và đường cong M-N tính theo cách dùng cho cọc bê tông đúc sẵn của JIS A 5373 (Phụ lục E,
+cũng là nguồn của TCVN 7888 Bảng 5) và sổ tay COPITA 2009:
+
+- tiết diện phẳng, bê tông không chịu kéo;
+- bê tông song tuyến: tăng theo Ec tới σcu (không có hệ số 0,85), giữ σcu tới εcu.
+  εcu để trống thì lấy 0,0025 (PHC Fc85, PC) hoặc 0,00265 (σcu ≥ 105);
+- thép PC ba đoạn: Ep tới σpy, tuyến tính tới σpu tại ε = 0,015, giữ σpu tới εpu = 0,05;
+- ứng suất trước xét bằng dời gốc: thép kéo sẵn σpe/Ep, bê tông nén sẵn σce/Ec;
+- cực hạn khi thớ bê tông nén ngoài cùng đạt εcu hoặc thép PC đạt εpu;
+- không dùng hệ số vật liệu (γm = 1). Thép quy đổi thành 40 thanh trên vòng Dp.
+
+Với các tiết diện tra bảng, mô men dưới lực nén N1, N2, N3 bằng 1,00–1,12 lần giá trị
+JIS A 5373 / TCVN 7888 Bảng 5 (trung bình 1,05).
+
+Kiểm tra Mu theo TCVN 7888 mục 6.6: Mu ≥ k·Mcr, với Mcr lấy ở Bảng 1 (k = 1,5 / 1,65 / 1,8 / 2,0).
+File Excel gốc so với Mcr tính toán đã nhân 0,8, có thể cho kết quả đạt sai.
 
 ## Cách dùng
 
@@ -82,8 +96,9 @@ vì trình duyệt chặn ES module.
 npm test
 ```
 
-So khớp 30 đại lượng và cả 16 điểm đường cong M-N với giá trị Excel gốc
-(cọc loại A, D400, t = 75), và kiểm tra mọi tổ hợp loại cọc × đường kính trong bảng tra đều giải được.
+So khớp các đại lượng của sheet *Bang tinh* với giá trị Excel gốc (cọc loại A, D400, t = 75),
+so mô men dưới lực nén N1–N3 với bảng JIS A 5373 E.1, kiểm tra cân bằng trên đường cong M-N,
+và kiểm tra mọi tổ hợp loại cọc × đường kính trong bảng tra đều giải được.
 
 ## Cấu trúc
 

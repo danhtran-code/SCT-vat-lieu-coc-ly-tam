@@ -1,7 +1,7 @@
 import {setupLoads,loadDefaults,loadRows} from "./loads.js";
 import {example1100} from "./example5574.js";
 // Giao diện: đọc form → calculate() → hiện kết quả, xem trước báo cáo, xuất PDF/Excel.
-import { calculate, DEFAULTS as R5_DEFAULTS, ecAIJ } from "./calc.js";
+import { calculate, DEFAULTS as R5_DEFAULTS, ecAIJ, epsCuAuto, migrateR5 } from "./calc.js";
 import { DIAMETERS, DP, SECTION, lookup } from "./data.js";
 import { fmt, richToHtml } from "./fmt.js";
 import { buildReport, r5Tension } from "./report.js";
@@ -17,7 +17,7 @@ import { concrete, pcSteel, jis, cylinder, migrateMaterials } from "./materials.
 const DEFAULTS = { ...R5_DEFAULTS, ...VN_DEFAULTS, mixType:"PHC", jisType:"D" };
 const TEXT_KEYS = new Set(["cls","pcGrade","mixType","customPile","jisType"]);
 const STORE = "sct-coc-ly-tam.v1";
-const OPTIONAL = new Set(["t", "Dp", "N1", "dpc", "Ec"]);
+const OPTIONAL = new Set(["t", "Dp", "N1", "dpc", "Ec", "eps_cu"]);
 const INFO_DEFAULTS = { company: "Công ty CP Đầu tư Phan Vũ", project: "", pile: "", author: "", checker: "", date: "" };
 
 const $ = (s) => document.querySelector(s);
@@ -137,7 +137,7 @@ function loadState() {
     if(saved?.inp && !saved.inp.loads && saved.inp.NEd===1000 && saved.inp.MEd===80 &&
        Object.keys(loadDefaults).slice(2).every(k=>!saved.inp[k])) Object.assign(saved.inp,loadDefaults);
     if (saved) method = saved.method === "5574" ? "5574" : "r5";
-    if (saved) st = { inp: { ...st.inp, ...migrateMaterials(saved.inp || {}) }, info: { ...st.info, ...saved.info } };
+    if (saved) st = { inp: { ...st.inp, ...migrateR5(migrateMaterials(saved.inp || {})) }, info: { ...st.info, ...saved.info } };
   } catch { /* bỏ qua */ }
   // liên kết chia sẻ: #k=v&...
   if (location.hash.length > 1) {
@@ -153,7 +153,7 @@ function loadState() {
       else if (Object.hasOwn(DEFAULTS,k)) incoming[k] = TEXT_KEYS.has(k) ? v : v === "" ? null : Number(v);
       else if (Object.hasOwn(INFO_DEFAULTS,k)) st.info[k] = v;
     }
-    Object.assign(st.inp, migrateMaterials(incoming));
+    Object.assign(st.inp, migrateR5(migrateMaterials(incoming)));
   }
   return st;
 }
@@ -178,6 +178,7 @@ function updatePlaceholders(inp) {
   };
   for (const [k, v] of Object.entries(ph)) form.elements[k].placeholder = v === null ? "N/A – cần nhập" : `${v} (bảng tra)`;
   form.elements.Ec.placeholder = `${Math.round(ecAIJ(Number(inp.fcu) || DEFAULTS.fcu))} (AIJ)`;
+  form.elements.eps_cu.placeholder = `${epsCuAuto(Number(inp.fcu) || DEFAULTS.fcu)} (COPITA)`;
   for (const k of Object.keys(DEFAULTS)) {
     if (OPTIONAL.has(k) || k in VN_DEFAULTS || ["fcu","fpu","fpy"].includes(k) || k === "cls" || k === "Do") continue;
     const el = form.elements[k];
@@ -280,7 +281,7 @@ function render() {
     card("N_{min}", "Kéo đều · mô hình thép R5", r.mn.Nmin, "kN"),
     card("Q_{s}", "Chịu cắt", r.Qs, "kN", ch.Qs ? `<div class="k-chk">Q<sub>tc</sub> = ${fmt(r.std.Q, 1)} · ${badge(ch.Qs)}</div>` : ""),
     card("M_{cr}", "Moment kháng uốn nứt", r.Mcr, "kNm", ch.Mcr ? `<div class="k-chk">M<sub>cr,tc</sub> = ${fmt(r.std.Mcr, 1)} · ${badge(ch.Mcr)}</div>` : ""),
-    card("M_{u}", "Moment kháng uốn cực hạn", r.Mu, "kNm", `<div class="k-chk">M<sub>u</sub>/M<sub>cr</sub> = ${fmt(ch.Mu.ratio, 2)} ≥ ${r.std.ratio} · ${badge(ch.Mu)}</div>`),
+    card("M_{u}", "Moment kháng uốn cực hạn", r.Mu, "kNm", `<div class="k-chk">M<sub>u</sub>/M<sub>cr${ch.Mu.ref === "table" ? ",tc" : ""}</sub> = ${fmt(ch.Mu.ratio, 2)} ≥ ${r.std.ratio} · ${badge(ch.Mu)}</div>`),
     card("σ_{ce}", "Ứng suất hữu hiệu bê tông", r.sce, "MPa", `<div class="k-chk">quy định ${r.std.sce} MPa · ${badge(ch.sce)}</div>`),
   ].join("");
 

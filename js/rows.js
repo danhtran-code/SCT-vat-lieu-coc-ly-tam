@@ -113,7 +113,8 @@ export const COEFS = [
   { key: "kMu", vi: "Hệ số điều chỉnh Mu", en: "Adjustment factor for Mu", unit: "-", dec: 2 },
   { key: "kRa", vi: "Hệ số điều chỉnh Ral", en: "Adjustment factor for Ral", unit: "-", dec: 2 },
   { key: "gms", vi: "Hệ số vật liệu thép (M-N)", en: "Material factor of PC-bar (M-N)", unit: "-", dec: 2 },
-  { key: "eps_cu", vi: "Biến dạng cực hạn của bê tông", en: "Ultimate concrete strain", unit: "-", dec: 4 },
+  { key: "eps_cu", vi: "Biến dạng cực hạn của bê tông", en: "Ultimate concrete strain", unit: "-", dec: 5 },
+  { key: "eps_pu", vi: "Biến dạng cực hạn của thép PC", en: "Ultimate strain of PC-bar", unit: "-", dec: 3 },
   { key: "gamma", vi: "Trọng lượng riêng bê tông", en: "Unit weight of concrete", unit: "kN/m³", dec: 1 },
   { key: "SF", vi: "Hệ số an toàn khi cẩu, xếp cọc", en: "Safety factor for lifting/stacking", unit: "-", dec: 2 },
 ];
@@ -122,7 +123,7 @@ export const COEFS = [
 export const STD_ROWS = [
   { key: "std.sce", vi: "Ứng suất hữu hiệu quy định", en: "Specified effective prestress", sym: "σ_{ce,tc}", unit: "MPa", dec: 1 },
   { key: "std.Mcr", vi: "Moment uốn nứt quy định", en: "Specified cracking moment", sym: "M_{cr,tc}", unit: "kNm", dec: 1 },
-  { key: "std.ratio", vi: "Tỷ số Mu/Mcr tối thiểu", en: "Minimum ratio Mu/Mcr", sym: "M_{u}/M_{cr}", unit: "-", dec: 2 },
+  { key: "std.ratio", vi: "Tỷ số Mu/Mcr,tc tối thiểu", en: "Minimum ratio Mu/Mcr,tc", sym: "M_{u}/M_{cr,tc}", unit: "-", dec: 2 },
   { key: "std.Q", vi: "Lực cắt quy định", en: "Specified shear force", sym: "Q_{tc}", unit: "kN", dec: 1 },
 ];
 
