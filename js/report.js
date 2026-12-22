@@ -432,10 +432,6 @@ export function buildReport(r, info, lang = "vi") {
   B.push(tabTitle(lang === "en" ? "Pile geometry and materials" : "Cấu tạo và vật liệu cọc"));
   B.push({ t: "table", cols: HEAD5, align: ["c", "l", "c", "c", "r"], head: L.th, rows: inRows });
   if (r.src && Object.values(r.src).includes("table") && !jpp) B.push({ t: "note", s: L.srcNote });
-  const coefRows = COEFS.map((c, i) => ({ cells: [String(i + 1), c[lang], "", c.unit, fmt(Number(p[c.key]), c.dec)] }));
-  if (r.sceUser) coefRows.push({ cells: [String(coefRows.length + 1), M.s2user, "σ_{ce}", "MPa", f(r.sce, 2)] });
-  B.push(tabTitle(M.s2coef));
-  B.push({ t: "table", cols: HEAD5, align: ["c", "l", "c", "c", "r"], head: L.th, rows: coefRows, small: true });
 
   // 3. Kết quả -----------------------------------------------------------
   B.push({ t: "pagebreak" });
@@ -449,7 +445,7 @@ export function buildReport(r, info, lang = "vi") {
   B.push(groupTable(byTitle("Ứng suất căng")));
   if (r.sceUser) B.push({ t: "note", s: M.t12user.replace(/A_\{c\}'/g, AC) });
 
-  B.push({ t: "h2", s: `3.3. ${M.r33}` });
+  B.push({ t: "h2", s: `3.3. ${M.r33}`, minSpace: 75 });
   const capRows = [
     [L.res[1], "R_{al}", "kN", f(r.Ral, 1)],
     [L.res[0], "R_{as}", "kN", f(r.Ras, 1)],
@@ -473,14 +469,6 @@ export function buildReport(r, info, lang = "vi") {
   ].map((cells) => ({ cells })), small: true });
   const tension = r5Tension(r, lang);
   B.push(...tension.filter((b) => b.t !== "fig"));
-  const mnRows = r.mn.points.map((pt, i) => ({
-    bold: Math.abs(pt.N) < 1e-9,
-    cells: [String(i + 1), f(pt.N, 1), f(pt.x, 1), f(pt.M, 1)],
-  }));
-  B.push(tabTitle(lang === "en" ? "Coordinates of the ultimate M–N curve" : "Tọa độ đường M–N cực hạn"));
-  B.push({ t: "table", cols: [20, 50, 50, 50], align: ["c", "r", "r", "r"], head: L.mnHead, rows: mnRows, keep: true, small: true });
-  const tfig = tension.find((b) => b.t === "fig");
-  if (tfig) B.push({ ...tfig, caption: figCap(tfig.caption) });
 
   B.push({ t: "h2", s: `3.5. ${M.r35}` });
   B.push({ t: "p", s: L.s5p(f(r.L, 2), r.layers, r.SF).replace(/:$/, ` = ${f(r.qc, 3)} kN/m.`) });

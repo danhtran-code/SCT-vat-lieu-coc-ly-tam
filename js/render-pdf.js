@@ -176,7 +176,7 @@ export async function reportToPdf(blocks, { base = "./", header = "", footerLeft
         break;
       }
       case "h2": {
-        need(22);
+        need(b.minSpace || 22);
         y += 1;
         para(b.s, 10.5, 0, { color: [20, 60, 110] });
         break;

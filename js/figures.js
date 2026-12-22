@@ -125,8 +125,6 @@ export function mnFigure(r, lang = "vi") {
     items.push({ t: "text", x: R, y: B + 14, anchor: "end", size: 7, color: stroke,
       s: (lang === "en" ? "Design point" : "Nội lực") + " (N, M) = (" + fmt(demand.N) + " kN, " + fmt(demand.M) + " kNm)" });
   } else {
-    for (const p of pts) items.push({ t: "circle", cx: X(p.N), cy: Y(p.M), r: 0.6, fill: "#1f5f9e" });
-
     // Mu tại N = 0
     items.push({ t: "circle", cx: X(0), cy: Y(r.Mu), r: 1.1, fill: "#c0392b" });
     items.push({ t: "text", x: X(0) + 2, y: Y(r.Mu) - 2, s: `Mu = ${fmt(r.Mu, 1)} kNm`, size: 7, b: true, color: "#c0392b" });
