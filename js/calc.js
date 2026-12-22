@@ -28,7 +28,7 @@ export const DEFAULTS = {
   Ep: 200000,        // Module đàn hồi thép (MPa)
   k: 0.025,          // Hệ số chùng ứng suất
   kpi: 0.7,          // σpi = min(kpi·σpu, 0.8·σpy)
-  kMcr: 0.8,         // Hệ số điều chỉnh Mcr (ô K45 trong file gốc)
+  kMcr: 1,           // Hệ số điều chỉnh Mcr (file Excel gốc dùng 0.8 ở ô K45)
   kMu: 1,            // Hệ số điều chỉnh Mu (ô K46)
   kRa: 1,            // Hệ số điều chỉnh Ral (ô K48)
   gms: 1,            // Hệ số vật liệu thép khi tính M-N (JIS/COPITA: không dùng hệ số)
@@ -383,9 +383,15 @@ export function crackLine(s, pts) {
   return { Ae, slope: k, start, end, points };
 }
 
-/** Trạng thái lưu từ bản cũ (mô hình R5: γm = 1,05, εcu = 0,003) chuyển sang mặc định mới. */
-export function migrateR5(inp) {
+/** Phiên bản mặc định của trạng thái lưu và link chia sẻ. 2: kMcr mặc định 1 (trước là 0.8). */
+export const STATE_REV = 2;
+
+/** Trạng thái lưu từ bản cũ chuyển sang mặc định mới.
+ *  - Không có eps_pu: mô hình R5 cũ (γm = 1,05, εcu = 0,003).
+ *  - rev < 2: kMcr = 0.8 là mặc định cũ, chuyển thành 1. */
+export function migrateR5(inp, rev = 1) {
   const q = { ...inp };
+  if (!(rev >= 2) && q.kMcr === 0.8) q.kMcr = DEFAULTS.kMcr;
   if (!("eps_pu" in q)) {
     if (q.gms === 1.05) q.gms = DEFAULTS.gms;
     if (q.eps_cu === 0.003) q.eps_cu = null;

@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="42ed535ee337">
+<meta name="app-version" content="a5899bba8d7e">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SCT vật liệu cọc ly tâm – TCVN 7888 và TCVN 5574</title>
 <meta name="description" content="Tính sức chịu tải theo vật liệu cọc bê tông ly tâm ứng lực trước theo TCVN 7888 và TCVN 5574, xuất báo cáo PDF và Excel.">
@@ -200,14 +200,14 @@
     <details>
       <summary>Hệ số nâng cao</summary>
       <div class="grid2">
-        <label>Hệ số điều chỉnh M<sub>cr</sub><input name="kMcr" type="number" step="any" min="0"></label>
-        <label>Hệ số điều chỉnh M<sub>u</sub><input name="kMu" type="number" step="any" min="0"></label>
-        <label>kRa riêng của R5 (ngoài Phụ lục B)<input name="kRa" type="number" step="any" min="0"></label>
+        <label>Hệ số điều chỉnh M<sub>cr</sub><input name="kMcr" type="number" step="0.1" min="0"></label>
+        <label>Hệ số điều chỉnh M<sub>u</sub><input name="kMu" type="number" step="0.1" min="0"></label>
+        <label>kRa riêng của R5 (ngoài Phụ lục B)<input name="kRa" type="number" step="0.1" min="0"></label>
         <label>Hệ số vật liệu thép γ<sub>m</sub> (M-N)<input name="gms" type="number" step="any" min="0"></label>
         <label>Biến dạng cực hạn bê tông ε<sub>cu</sub><input name="eps_cu" type="number" step="any" min="0"></label>
         <label>Biến dạng cực hạn thép PC ε<sub>pu</sub><input name="eps_pu" type="number" step="any" min="0"></label>
       </div>
-      <p class="hint">M<sub>cr</sub> nhân 0.8 như file Excel gốc. M-N và M<sub>u</sub> tính theo JIS A 5373 / COPITA: bê tông song tuyến tới σ<sub>cu</sub>, thép PC ba đoạn, không dùng hệ số vật liệu (γ<sub>m</sub> = 1). Để trống ε<sub>cu</sub> thì lấy 0.0025 (σ<sub>cu</sub> &lt; 105 MPa) hoặc 0.00265.</p>
+      <p class="hint">Các hệ số điều chỉnh mặc định 1.0 (file Excel gốc dùng 0.8 cho M<sub>cr</sub>). M-N và M<sub>u</sub> tính theo JIS A 5373 / COPITA: bê tông song tuyến tới σ<sub>cu</sub>, thép PC ba đoạn, không dùng hệ số vật liệu (γ<sub>m</sub> = 1). Để trống ε<sub>cu</sub> thì lấy 0.0025 (σ<sub>cu</sub> &lt; 105 MPa) hoặc 0.00265.</p>
     </details>
     </div>
 
@@ -263,8 +263,8 @@
 <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=73391d0aa7",
-    "./js/calc.js": "./js/calc.js?v=ab1a817803",
+    "./js/app.js": "./js/app.js?v=090a1b80e5",
+    "./js/calc.js": "./js/calc.js?v=ddb2482b50",
     "./js/checks5574.js": "./js/checks5574.js?v=1b0bbb03f9",
     "./js/data.js": "./js/data.js?v=a1c028d7b5",
     "./js/example5574.js": "./js/example5574.js?v=e5d9340580",
@@ -284,6 +284,6 @@
 }
 </script>
 <!-- importmap:end -->
-<script type="module" src="js/app.js?v=73391d0aa7"></script>
+<script type="module" src="js/app.js?v=090a1b80e5"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 import {setupLoads,loadDefaults,loadRows} from "./loads.js";
 import {example1100} from "./example5574.js";
 // Giao diện: đọc form → calculate() → hiện kết quả, xem trước báo cáo, xuất PDF/Excel.
-import { calculate, DEFAULTS as R5_DEFAULTS, ecAIJ, epsCuAuto, migrateR5 } from "./calc.js";
+import { calculate, DEFAULTS as R5_DEFAULTS, ecAIJ, epsCuAuto, migrateR5, STATE_REV } from "./calc.js";
 import { DIAMETERS, DP, SECTION, lookup } from "./data.js";
 import { fmt, richToHtml } from "./fmt.js";
 import { buildReport, r5Tension } from "./report.js";
@@ -153,7 +153,7 @@ function loadState() {
     if(saved?.inp && !saved.inp.loads && saved.inp.NEd===1000 && saved.inp.MEd===80 &&
        Object.keys(loadDefaults).slice(2).every(k=>!saved.inp[k])) Object.assign(saved.inp,loadDefaults);
     if (saved) method = saved.method === "5574" ? "5574" : "r5";
-    if (saved) st = { inp: { ...st.inp, ...migrateR5(migrateMaterials(saved.inp || {})) }, info: { ...st.info, ...saved.info } };
+    if (saved) st = { inp: { ...st.inp, ...migrateR5(migrateMaterials(saved.inp || {}), saved.rev) }, info: { ...st.info, ...saved.info } };
   } catch { /* bỏ qua */ }
   // liên kết chia sẻ: #k=v&...
   if (location.hash.length > 1) {
@@ -169,14 +169,14 @@ function loadState() {
       else if (Object.hasOwn(DEFAULTS,k)) incoming[k] = TEXT_KEYS.has(k) ? v : v === "" ? null : Number(v);
       else if (Object.hasOwn(INFO_DEFAULTS,k)) st.info[k] = v;
     }
-    Object.assign(st.inp, migrateR5(migrateMaterials(incoming)));
+    Object.assign(st.inp, migrateR5(migrateMaterials(incoming), Number(q.get("rev")) || 1));
   }
   return st;
 }
 
 function shareLink() {
   const { inp, info } = readForm();
-  const q = new URLSearchParams({method});
+  const q = new URLSearchParams({method, rev: String(STATE_REV)});
   for (const [k, v] of Object.entries(inp)) {
     q.set(k, k==="loads" ? JSON.stringify(v) : v === null ? "" : String(v));
   }
@@ -210,7 +210,7 @@ function render() {
   const { inp, info } = readForm();
   try {
     loadRows(inp);
-    localStorage.setItem(STORE, JSON.stringify({ inp, info, method }));
+    localStorage.setItem(STORE, JSON.stringify({ inp, info, method, rev: STATE_REV }));
   } catch { /* preserve last valid loads, or storage unavailable */ }
   updatePlaceholders(inp);
   const vn = method === "5574";

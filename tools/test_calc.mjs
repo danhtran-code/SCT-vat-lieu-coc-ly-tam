@@ -5,7 +5,7 @@
 // Chạy: node tools/test_calc.mjs
 import { calculate, solveX, sectionForces, migrateR5 } from "../js/calc.js";
 
-const r = calculate({ cls: "A", Do: 400, t: 75 });
+const r = calculate({ cls: "A", Do: 400, t: 75, kMcr: 0.8 }); // ô K45 của file gốc = 0.8
 
 const expect = {
   Di: 250, d: 325, Dp: 320, N1: 10, dpc: 7.1,
@@ -75,7 +75,7 @@ const JIS = {
   };
   const ratios = [];
   for (const [D, [N1, N2, N3, byCls]] of Object.entries(JISCR)) for (const [cls, Mj] of Object.entries(byCls)) {
-    const q = calculate({ cls, Do: Number(D) }), cr = q.mn.crack;
+    const q = calculate({ cls, Do: Number(D), kMcr: 0.8 }), cr = q.mn.crack; // 0.8 như Excel gốc
     [N1, N2, N3].forEach((N, i) => ratios.push((q.Mcr + cr.slope * N) / Mj[i]));
     const Mu = (N) => sectionForces(solveX(N, q, q.p), q, q.p).M;
     for (const e of [cr.start, cr.end]) if (e.M > 0 && Math.abs(Mu(e.N) - e.M) > 0.01 * Math.max(1, e.M)) { fail++; console.log(`SAI  đầu đường nứt không nằm trên đường cực hạn ${cls} D${D}`); }
@@ -107,6 +107,9 @@ if (calculate({ fcu: 105 }).ecu !== 0.00265) { fail++; console.log("SAI  εcu v�
 {
   const m = migrateR5({ gms: 1.05, eps_cu: 0.003 }), keep = migrateR5({ gms: 1.05, eps_cu: 0.003, eps_pu: 0.05 });
   if (m.gms !== 1 || m.eps_cu !== null || keep.gms !== 1.05 || keep.eps_cu !== 0.003) { fail++; console.log("SAI  migrateR5"); }
+  // kMcr: mặc định mới 1; 0.8 cũ (rev < 2) chuyển thành 1, còn rev 2 giữ nguyên giá trị người dùng
+  const k1 = migrateR5({ kMcr: 0.8, eps_pu: 0.05 }), k2 = migrateR5({ kMcr: 0.8, eps_pu: 0.05 }, 2), k3 = migrateR5({ kMcr: 0.9, eps_pu: 0.05 });
+  if (calculate({}).p.kMcr !== 1 || k1.kMcr !== 1 || k2.kMcr !== 0.8 || k3.kMcr !== 0.9) { fail++; console.log("SAI  mặc định / chuyển đổi kMcr"); }
 }
 console.log(`Kiểm tra checks: Mcr/Mcr_tc=${r.checks.Mcr.ratio.toFixed(4)} Mu/Mcr=${r.checks.Mu.ratio.toFixed(4)} Qs/Q_tc=${r.checks.Qs.ratio.toFixed(4)}`);
 if (r.errors.length) { fail++; console.log("Lỗi:", r.errors); }
