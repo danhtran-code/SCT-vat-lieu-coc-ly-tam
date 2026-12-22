@@ -23,6 +23,22 @@ const INFO_DEFAULTS = { company: "Công ty CP Đầu tư Phan Vũ", project: "",
 const $ = (s) => document.querySelector(s);
 const form = $("#form");
 const base = new URL(".", document.baseURI).href;
+
+// GitHub Pages cho trình duyệt giữ index.html tới 10 phút. Nếu máy chủ đã có bản mới
+// (version.json do tools/stamp.mjs tạo) thì tải lại trang một lần để lấy bản đó.
+(async () => {
+  const mine = document.querySelector('meta[name="app-version"]')?.content;
+  if (!mine || location.protocol === "file:") return;
+  try {
+    const res = await fetch(`${base}version.json?t=${Date.now()}`, { cache: "no-store" });
+    const { v } = await res.json();
+    const key = `sct-reloaded-${v}`;
+    if (v && v !== mine && !sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, "1");
+      location.reload();
+    }
+  } catch { /* ngoại tuyến hoặc không có version.json: dùng bản hiện có */ }
+})();
 let last = null;
 let method = "r5";
 

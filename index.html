@@ -2,11 +2,12 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<meta name="app-version" content="42ed535ee337">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SCT vật liệu cọc ly tâm – TCVN 7888 và TCVN 5574</title>
 <meta name="description" content="Tính sức chịu tải theo vật liệu cọc bê tông ly tâm ứng lực trước theo TCVN 7888 và TCVN 5574, xuất báo cáo PDF và Excel.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=da4008301a">
 </head>
 <body>
 <header class="top">
@@ -256,8 +257,33 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="vendor/jspdf.umd.min.js"></script>
-<script src="vendor/exceljs.min.js" defer></script>
-<script type="module" src="js/app.js"></script>
+<script src="vendor/jspdf.umd.min.js?v=85ba2cc3ff"></script>
+<script src="vendor/exceljs.min.js?v=7e49da6858" defer></script>
+<!-- importmap:start (tạo bởi tools/stamp.mjs, không sửa tay) -->
+<script type="importmap">
+{
+  "imports": {
+    "./js/app.js": "./js/app.js?v=73391d0aa7",
+    "./js/calc.js": "./js/calc.js?v=ab1a817803",
+    "./js/checks5574.js": "./js/checks5574.js?v=1b0bbb03f9",
+    "./js/data.js": "./js/data.js?v=a1c028d7b5",
+    "./js/example5574.js": "./js/example5574.js?v=e5d9340580",
+    "./js/export-xlsx.js": "./js/export-xlsx.js?v=24eb36efc5",
+    "./js/figures.js": "./js/figures.js?v=c3ad336e42",
+    "./js/fmt.js": "./js/fmt.js?v=eb5ef18c80",
+    "./js/loads.js": "./js/loads.js?v=4e54a2eaa5",
+    "./js/materials.js": "./js/materials.js?v=e8a4ba97a7",
+    "./js/render-html.js": "./js/render-html.js?v=5f562330ac",
+    "./js/render-pdf.js": "./js/render-pdf.js?v=4aeeba8a84",
+    "./js/report.js": "./js/report.js?v=7b9160d102",
+    "./js/results5574.js": "./js/results5574.js?v=e5ca7b5f78",
+    "./js/rows.js": "./js/rows.js?v=1f8258e603",
+    "./js/view5574.js": "./js/view5574.js?v=26734c2785",
+    "./js/vn.js": "./js/vn.js?v=f7a690dade"
+  }
+}
+</script>
+<!-- importmap:end -->
+<script type="module" src="js/app.js?v=73391d0aa7"></script>
 </body>
 </html>

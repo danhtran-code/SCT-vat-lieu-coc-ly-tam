@@ -86,6 +86,11 @@ tính lại) và *M-N*. Mu lấy từ sheet M-N nên không tự cập nhật kh
 2. Vào **Settings → Pages**, chọn *Deploy from a branch*, nhánh `main`, thư mục `/ (root)`.
 3. Sau vài phút trang chạy tại `https://<tài-khoản>.github.io/<tên-repo>/`.
 
+**Mỗi lần sửa JS/CSS, chạy `npm run stamp` trước khi commit** (`npm test` báo lỗi nếu quên).
+Lệnh này gắn hash nội dung vào đường dẫn từng tệp (import map trong `index.html`) và ghi
+`version.json`. GitHub Pages cho trình duyệt giữ tệp 10 phút; nhờ dấu phiên bản, trình duyệt
+không dùng lẫn module cũ, và trang tự tải lại một lần khi thấy `version.json` mới hơn.
+
 Chạy thử trên máy: mở một máy chủ tĩnh trong thư mục này rồi vào `http://localhost:8000`
 (ví dụ `uv run python -m http.server 8000`). Không mở trực tiếp `index.html` bằng `file://`
 vì trình duyệt chặn ES module.
