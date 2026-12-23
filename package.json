@@ -6,7 +6,8 @@
   "description": "Tính sức chịu tải vật liệu cọc bê tông ly tâm theo TCVN 7888:2014 và TCVN 5574:2018, chạy trên trình duyệt",
   "scripts": {
     "test": "node tools/stamp.mjs --check && node tools/test_calc.mjs && node tools/test5574.mjs && node tools/test-tension.mjs",
-    "stamp": "node tools/stamp.mjs"
+    "stamp": "node tools/stamp.mjs",
+    "deploy": "cf deploy ."
   },
   "license": "UNLICENSED"
 }
