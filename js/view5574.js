@@ -177,15 +177,15 @@ function reportBlocks({ r, L, tr, lang, title, subtitle, meta, groups, table, mo
       "Q ≤ Q_{b,1} + Q_{sw,1}   (93);     Q_{b,1} = 0,5·φ_{n}·R_{bt}·b·h_{0}   (94);     Q_{sw,1} = q_{sw}·h_{0}   (95)",
     ] : [
       "Q ≤ Q_{b} + Q_{sw}   (89);     Q_{b} = φ_{n}·1,5·R_{bt}·b·h_{0}^{2}/C,   0,5φ_{n}R_{bt}bh_{0} ≤ Q_{b} ≤ 2,5φ_{n}R_{bt}bh_{0}   (90)",
-      "Q_{sw} = 0,75·q_{sw}·C   (91);     q_{sw} = R_{sw}·A_{sw}/s_{w}   (92);     h_{0} ≤ C ≤ 2h_{0}",
-      "q_{sw} < 0,25R_{bt}b:   Q_{b} = 6·h_{0}^{2}·q_{sw}/C   (97)",
+      "Q_{sw} = 0,75·q_{sw}·C_{0}   (91);     q_{sw} = R_{sw}·A_{sw}/s_{w}   (92);     C_{0} = C, h_{0} ≤ C_{0} ≤ 2h_{0};     h_{0} ≤ C ≤ 3h_{0}",
+      "q_{sw} < 0,25R_{bt}b:   Q_{b} = φ_{n}·6·h_{0}^{2}·q_{sw}/C,   giới hạn như (90)   (97)",
     ]),
     "q_{sw} ≥ 0,25·R_{bt}·b   (96);     s_{w} ≤ R_{bt}·b·h_{0}^{2}/Q   (98);     s_{w} ≤ min(0,5h_{0}; " + (p.B >= 70 ? 250 : 300) + " mm)   (10.3.4.3)",
     "φ_{n} = 1 + σ_{m}/R_{b} (σ_{m} ≤ 0,25R_{b});  1,25 (≤ 0,75R_{b});  5(1 − σ_{m}/R_{b}) (≤ R_{b});  1 − σ_{t}/(2R_{bt}) (σ_{t} ≤ R_{bt})   (8.1.3.3.2)");
   li("σ_{m}, σ_{t} là ứng suất trung bình do N và γ_{sp}·P trên A_{red}. Đường N–Q dừng ở σ_{t} = R_{bt} vì 8.1.3.3.2 không cho tính khi σ_{t} > R_{bt}; đầu nén về 0 tại σ_{m} = R_{b}. Đường Q-L dùng 0,9R_{b}, 0,9R_{bt}. " +
-      (qsm?.simple ? "Điều kiện đơn giản (93) đúng cho tiết diện cách gối ≥ 2,5h_{0}; gần gối tiêu chuẩn cho tăng Q_{b,1} nên kết quả thiên về an toàn." : "Với mỗi N lấy C nguy hiểm nhất trong [h_{0}; 2h_{0}]. Đai chỉ được kể khi thỏa (98) và 10.3.4.3, nếu không lấy Q_{sw} = 0."),
+      (qsm?.simple ? "Điều kiện đơn giản (93) đúng cho tiết diện cách gối ≥ 2,5h_{0}; gần gối tiêu chuẩn cho tăng Q_{b,1} nên kết quả thiên về an toàn." : "Với mỗi N lấy C nguy hiểm nhất. Giới hạn [h_{0}; 2h_{0}] của 8.1.3.3.1 chỉ áp cho C trong (91), nên Q_{sw} không tăng khi C > 2h_{0} còn Q_{b} tiếp tục giảm tới cận dưới 0,5φ_{n}R_{bt}bh_{0} tại C = 3h_{0}. Vì Q không đổi dọc cọc, khi không có đai kết quả trùng (94). Q_{b} theo (97) nhân φ_{n} như (90). Đai chỉ được kể khi thỏa (98) và 10.3.4.3, nếu không lấy Q_{sw} = 0."),
     "σ_{m}, σ_{t} are the mean stresses from N and γ_{sp}·P on A_{red}. The N–Q curve stops at σ_{t} = R_{bt} since 8.1.3.3.2 gives no capacity for σ_{t} > R_{bt}; the compression end is zero at σ_{m} = R_{b}. Curve Q-L uses 0.9R_{b}, 0.9R_{bt}. " +
-      (qsm?.simple ? "The simplified check (93) applies at ≥ 2.5h_{0} from supports; nearer, the standard allows a higher Q_{b,1}, so the result is conservative." : "For each N the most critical C in [h_{0}; 2h_{0}] is used. Links count only if (98) and 10.3.4.3 are met, otherwise Q_{sw} = 0."));
+      (qsm?.simple ? "The simplified check (93) applies at ≥ 2.5h_{0} from supports; nearer, the standard allows a higher Q_{b,1}, so the result is conservative." : "For each N the most critical C is used. The [h_{0}; 2h_{0}] limit of 8.1.3.3.1 applies to C in (91) only, so Q_{sw} stops growing beyond 2h_{0} while Q_{b} keeps falling to 0.5φ_{n}R_{bt}bh_{0} at C = 3h_{0}. With constant Q along the pile and no links the result equals (94). Q_{b} per (97) is multiplied by φ_{n} as (90). Links count only if (98) and 10.3.4.3 are met, otherwise Q_{sw} = 0."));
   if (qsm?.auto?.mode === "2t") li("TCVN 5574 không quy định tiết diện vành khăn. b = 2t (bề rộng sườn thực), h_{0} = D/2 + D_{p}/π (đến trọng tâm nửa vòng thép chịu kéo). Người thiết kế cần xác nhận giả thiết này.",
     "TCVN 5574 has no provision for annular sections. b = 2t (actual web width), h_{0} = D/2 + D_{p}/π (to the centroid of the tensile half ring). The designer must confirm this assumption.");
   else   li("TCVN 5574 không quy định tiết diện vành khăn. b, h_{0} lấy theo quy đổi của JP S-601-05: b = 0,8·b_{e}, h_{0} = j = 7/8·(D − t/2), b_{e} = (1,19 − 1,24·t/D)·π·t·(D − t)/D. Người thiết kế cần xác nhận giả thiết này và cấu tạo đai theo 10.3.",

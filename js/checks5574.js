@@ -1,5 +1,6 @@
 // MPa, mm, kN, kNm. One concentric pretensioned group in heavy concrete.
 import {loadRows,loadDefaults} from "./loads.js";
+import {passiveFy} from "./materials.js";
 const modulus={40:36000,45:37000,50:38000,55:39000,60:39500,70:41000,80:42000,90:42500,100:43000};
 // Bảng 7, bê tông nặng: Rb theo cấp B, để nội suy Rb ứng với cường độ khi truyền lực Rbp (9.2.3.2).
 const RB7=[[15,8.5],[20,11.5],[25,14.5],[30,17],[35,19.5],[40,22],[45,25],[50,27.5],[55,30],[60,33],[70,37],[80,41],[90,44],[100,47.5]];
@@ -51,7 +52,7 @@ export function prestress(g,args){
     // Truyền lực đúng tâm, toàn bộ thép PC ở vùng nén: Np = (σ'sp − 330)·Ap ≤ Rb(Rbp)·Ac + min(Rsc; 330)·As.
     const RbP=p.Rbp==null?null:rbAt(p.Rbp);
     const Np=(1.1*(jack-l1)-330)*Ap/1000;
-    const Nup=RbP==null?null:(RbP*(A-Ap-As)+Math.min(330,p.grade===300?260:p.grade===345?300:350)*As)/1000;
+    const Nup=RbP==null?null:(RbP*(A-Ap-As)+Math.min(330,passiveFy(p.grade))*As)/1000;
     loss={first,l1,bp,shrink,flow,total,Np,Nup,RbP};
   }
   const P=sp*Ap-rc*As;
@@ -72,7 +73,10 @@ export function shearSection(Do,t,mode="JP",Dp=Do-t){
   return mode==="2t"?{A,alpha,be,d,j,b:2*t,h:Do/2+Dp/Math.PI,mode}:{A,alpha,be,d,j,b:.8*be,h:j,mode:"JP"};
 }
 // 8.1.3. Mặc định theo tiết diện nghiêng (89)–(92), (96), (97), (98): Q ≤ Qb + Qsw với chiều dài hình chiếu
-// C nguy hiểm nhất trong [h0; 2h0], Qb = φn·1,5·Rbt·b·h0²/C trong [0,5; 2,5]·φn·Rbt·b·h0, Qsw = 0,75·qsw·C.
+// C nguy hiểm nhất. Qb = φn·1,5·Rbt·b·h0²/C trong [0,5; 2,5]·φn·Rbt·b·h0 (90), 8.1.3.3.2.
+// Qsw = 0,75·qsw·C0 (91), trong đó C0 = C nhưng trong [h0; 2h0] ("C trong công thức (91)").
+// Q không đổi dọc cọc nên C xét tới 3h0, nơi Qb đạt cận dưới 0,5·φn·Rbt·b·h0; C > 3h0 không cho giá trị nhỏ hơn.
+// Không đạt (96): Qb theo (97) = φn·4φb2·h0²·qsw/C với cùng giới hạn như (90).
 // Tùy chọn "simple": điều kiện đơn giản (93)–(95). Cả hai bị chặn bởi dải nghiêng (88).
 // Đai chỉ được kể khi bước đai thỏa 10.3.4.3: sw ≤ 0,5h0 và ≤ 300 mm (250 mm với B70–B100).
 // Ô b, h0 để trống thì lấy theo shearSection; người dùng có thể nhập đè.
@@ -88,7 +92,7 @@ function shear(g,model,factor){
   const swMax=Math.min(.5*h,B>=70?250:300), detailOk=!given||sw<=swMax+1e-9;
   const q=given&&detailOk?Asw*Rsw/sw:0;
   const use=q>=.25*T*b;
-  const Cs=Array.from({length:41},(_,i)=>h*(1+i/40));
+  const Cs=Array.from({length:81},(_,i)=>h*(1+i/40));
   const at=N=>{
     const values=[.9,1.1].map(k=>{
       // 8.1.3.3.2: use net stress, with compression positive.
@@ -104,11 +108,11 @@ function shear(g,model,factor){
         best={concrete,steel,C:null,capacity:Math.max(concrete,Math.min(concrete+steel,spacing))};
       }else{
         const lim=v=>Math.min(2.5*phi*T*b*h,Math.max(.5*phi*T*b*h,v));
-        const opt=q>0?Math.sqrt((use?1.5*phi*T*b:6*q)/(.75*q))*h:2*h;
+        const opt=q>0?Math.sqrt((use?1.5*phi*T*b:6*phi*q)/(.75*q))*h:2*h;
         for(const C of [...Cs,Math.min(2*h,Math.max(h,opt))]){
           const plain=lim(1.5*phi*T*b*h*h/C)/1000;
-          // (96) thỏa: Qb theo (90); không thỏa: cho phép Qb theo (97) kèm Qsw.
-          const Qb=q>0?(use?plain:lim(6*h*h*q/C)/1000):plain, Qsw=q>0?.75*q*C/1000:0;
+          // (96) thỏa: Qb theo (90); không thỏa: cho phép Qb theo (97) kèm Qsw, giới hạn như (90).
+          const Qb=q>0?(use?plain:lim(6*phi*h*h*q/C)/1000):plain, Qsw=q>0?.75*q*Math.min(C,2*h)/1000:0;
           const withSteel=q>0?Math.min(Qb+Qsw,spacing):0;
           const v=withSteel>plain?{concrete:Qb,steel:Qsw,capacity:withSteel}:{concrete:plain,steel:0,capacity:plain};
           if(!best||v.capacity<best.capacity)best={...v,C};
@@ -264,13 +268,13 @@ function service(g,model){
     if(!cr) {
       if(N>=first.N)return null;
       // Axial tension alone has already passed the cracking envelope.
-      return {limit:null,cracked:true,w:width(cracked(N,M),null,first)};
+      return {limit:null,cracked:true,w:width(cracked(N,M),null,first,N)};
     }
     if(M<=cr.M)return {limit:cr.M,cracked:false,w:0};
     const s=cracked(N,M),onset=cracked(N,cr.M);
-    return {limit:cr.M,cracked:true,w:width(s,onset,cr)};
+    return {limit:cr.M,cracked:true,w:width(s,onset,cr,N)};
   }
-  function width(s,onset,cr){
+  function width(s,onset,cr,N){
     if(!s||(!onset&&cr.N>=0))return null;
     const all=bars.filter(b=>s.e+s.k*b.y<0);
     if(!all.length)return null;
@@ -281,12 +285,15 @@ function service(g,model){
     const a=r+all.reduce((v,b)=>v+force(b)*b.y,0)/sum;
     const xt=cr.top<=0?D:-D*cr.bottom/(cr.top-cr.bottom);
     const h=Math.min(r,Math.max(xt,2*a));
-    const tension=all.filter(b=>b.y<=h-r+1e-9);
-    const As=tension.reduce((v,b)=>v+b.a,0);
+    // Thanh nằm đúng trên biên Abt (ví dụ y = 0 khi h = 0,5D) chỉ kể nửa diện tích, để kết quả
+    // kéo đúng tâm không phụ thuộc góc xoay vòng thép.
+    const share=b=>Math.abs(b.y-(h-r))<=1e-6?.5:b.y<h-r?1:0;
+    const tension=all.filter(b=>share(b)>0);
+    const As=tension.reduce((v,b)=>v+share(b)*b.a,0);
     if(!As)return null;
     const Abt=area(h-r)-area(-r);
     // 8.2.2.3.2: φ3 = 1,2 khi kéo; P là ngoại lực nên xét lực dọc tổng N + P.
-    const phi3=cr.N*1000+P<0?1.2:1;
+    const phi3=N*1000+P<0?1.2:1;
     let w=0;
     for(const bar of tension){
       const {d,E,y,fy,bond}=bar;
@@ -312,7 +319,7 @@ function service(g,model){
         const N=cr.N,onset=cracked(N,cr.M);
         if(!onset)break;
         let lo=cr.M,hi=Math.max(cr.M*4,points[tension.length].M);
-        const trial=m=>width(cracked(N,m),onset,cr);
+        const trial=m=>width(cracked(N,m),onset,cr,N);
         const end=trial(hi);
         if(end!=null&&end<target)break;
         for(let i=0;i<22;i++){

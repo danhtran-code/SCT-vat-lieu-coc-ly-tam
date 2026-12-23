@@ -130,18 +130,25 @@ const links=calculate5574({...alt,Asw:100,Rsw:240,shearMethod:'simple'})
 assert.equal(links.extra.ws,0)
 assert.equal(links.extra.qs.at(1000).steel,240)
 assert.equal(calculate5574({...alt,Asw:1,Rsw:200,shearMethod:'simple'}).extra.qs.at(1000).steel,0)
-// (89)–(92), mặc định: min theo C ∈ [h0; 2h0] của φn·1,5·Rbt·b·h0²/C + 0,75·qsw·C (Gem-check-rev 01, T2-4)
+// (89)–(92), mặc định: min theo C của Qb (90) + Qsw (91), Qsw dùng C0 = min(C; 2h0), C tới 3h0 (Gem-check-rev 02, T2-4)
 {
   const g=calculate5574({...alt,Asw:100,Rsw:240}).extra.qs, v=g.at(1000)
-  const q=g.q, T=v.concrete*1000*v.C/(1.5*v.phi*g.b*g.h*g.h)
-  const f=C=>1.5*v.phi*T*g.b*g.h*g.h/C/1000+.75*q*C/1000
-  const Cs=Array.from({length:2001},(_,i)=>g.h*(1+i/2000))
+  const q=g.q, T=calculate5574(alt).extra.qs.at(1000).concrete*1000/(.5*v.phi*g.b*g.h)
+  const lim=x=>Math.min(2.5*v.phi*T*g.b*g.h,Math.max(.5*v.phi*T*g.b*g.h,x))
+  const Cs=Array.from({length:4001},(_,i)=>g.h*(1+i/2000))
+  const f=C=>lim(1.5*v.phi*T*g.b*g.h*g.h/C)/1000+.75*q*Math.min(C,2*g.h)/1000
   const best=Math.min(...Cs.map(f))
   assert.ok(!g.simple && g.use && Math.abs(v.capacity-Math.min(v.strip,v.spacing,best))<1e-6*best)
   assert.ok(v.capacity>=links.extra.qs.at(1000).capacity)
-  // Không đai: Qb = 0,75·φn·Rbt·b·h0 tại C = 2h0, gấp 1,5 lần (94)
+  // Không đai: Qb nhỏ nhất tại C = 3h0 bằng 0,5·φn·Rbt·b·h0, trùng (94)
   const n=calculate5574(alt).extra.qs.at(1000), o=calculate5574({...alt,shearMethod:'simple'}).extra.qs.at(1000)
-  assert.ok(Math.abs(n.concrete/o.concrete-1.5)<1e-9 && n.C===2*calculate5574(alt).extra.qs.h)
+  assert.ok(Math.abs(n.capacity/o.capacity-1)<1e-9 && Math.abs(n.C-3*calculate5574(alt).extra.qs.h)<1e-6)
+  // Đai thưa không đạt (96): Qb theo (97) = φn·6·h0²·qsw/C, giới hạn như (90), cộng Qsw; không nhỏ hơn khi không đai
+  const sp=calculate5574({...alt,Asw:10,Rsw:200}).extra.qs, w=sp.at(1000)
+  assert.ok(!sp.use && sp.q>0)
+  const f97=C=>Math.min(lim(6*w.phi*g.h*g.h*sp.q/C)/1000+.75*sp.q*Math.min(C,2*g.h)/1000,w.spacing)
+  const best97=Math.min(...Cs.map(C=>Math.max(lim(1.5*w.phi*T*g.b*g.h*g.h/C)/1000,f97(C))))
+  assert.ok(Math.abs(w.capacity-Math.min(w.strip,best97))<1e-6*best97 && w.capacity>=n.capacity-1e-9)
   // 10.3.4.3: bước đai > min(0,5h0; 300 mm) thì không kể đai
   const wide=calculate5574({...alt,Asw:100,Rsw:240,sw:310}).extra.qs
   assert.ok(!wide.detailOk && wide.q===0 && wide.at(1000).steel===0)

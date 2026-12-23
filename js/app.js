@@ -395,7 +395,7 @@ function render() {
   const warn = (transport.some((c) => !c.ok)
     ? `<p class="warn">Lưu ý cẩu lắp/vận chuyển: ${["M1", "M2", "M3"].filter((k) => !ch[k].ok).map((k) => `${k} (K = ${fmt(ch[k].ratio, 2)} &lt; ${r.SF})`).join(", ")} — xem mục 3.5 của báo cáo.</p>`
     : "") +
-    (ch.sce?.high ? `<p class="warn">σ<sub>ce</sub> = ${fmt(r.sce, 2)} MPa cao hơn giá trị cấp tải ${fmt(r.std.sce, 0)} MPa là ${fmt(ch.sce.ratio * 100, 1)}%, vượt sai số ±5% của TCVN 7888:2014 mục 6.5. Kiểm tra lại cấp tải hoặc cấu tạo thép.</p>` : "") +
+    (ch.sce?.high ? `<p class="warn">σ<sub>ce</sub> = ${fmt(r.sce, 2)} MPa cao hơn giá trị cấp tải ${fmt(r.std.sce, 0)} MPa là ${fmt(ch.sce.ratio * 100, 1)}%, vượt sai số ±5% của TCVN 7888:2014 mục 6.5. Về khả năng chịu lực, kết quả thiên về an toàn nên không đánh Không đạt. Về dung sai sản phẩm theo mục 6.5, cọc không đạt cấp tải danh nghĩa: kiểm tra lại cấp tải hoặc cấu tạo thép, và kiểm tra ứng suất nén bê tông khi truyền lực.</p>` : "") +
     (r.cover < r.coverMin ? `<p class="warn">Lớp bê tông bảo vệ thép ứng lực trước ${fmt(r.cover, 1)} mm &lt; ${r.coverMin} mm theo TCVN 7888:2014 mục 6.3.3 (min của (Do − Dp)/2 và (Dp − Di)/2, trừ Ø/2).</p>` : "");
   $("#detail").innerHTML = reportToHtml(tension.slice(-1)) + `<h3 class="sec">Bảng tính chi tiết</h3>${warn}${reportToHtml([detail])}`;
 }

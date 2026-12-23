@@ -87,8 +87,8 @@ export function results(r,tr){
     }
     if(!p.Rbp)notes.push(tr("Thiếu Rbp để kiểm tra truyền lực theo 9.1.11 và 9.2.3.","Supply Rbp for transfer verification under 9.1.11 and 9.2.3."));
     else if(loss.RbP==null)notes.push(tr("Rbp ngoài B15–B100 của Bảng 7, chưa kiểm tra độ bền giai đoạn nén trước (9.2.3).","Rbp outside B15–B100 of Table 7; transfer-stage strength (9.2.3) not checked."));
-    else notes.push(tr("Giai đoạn nén trước (9.2.1.4, 9.2.3): truyền lực đúng tâm, toàn bộ thép PC ở vùng nén, Np = (1,1·σsp(1) − 330)·Ap theo (224) với hao tổn thứ nhất; sức kháng Rb·Ac + min(Rsc; 330)·As với Rb nội suy theo Bảng 7 tại cấp bằng Rbp. Chưa kể mô men do trọng lượng bản thân khi tháo khuôn. Truyền lực đúng tâm không gây kéo nên không cần kiểm tra nứt ở giai đoạn này (9.3.1.2).",
-      "Transfer stage (9.2.1.4, 9.2.3): concentric transfer with all PC steel in compression, Np = (1.1·σsp(1) − 330)·Ap per (224) after first losses; resistance Rb·Ac + min(Rsc; 330)·As with Rb interpolated in Table 7 at class Rbp. Self-weight moment at demoulding excluded. Concentric transfer causes no tension, so no cracking check at this stage (9.3.1.2)."));
+    else notes.push(tr("Giai đoạn nén trước (9.2.1.4, 9.2.3): truyền lực đúng tâm, toàn bộ thép PC ở vùng nén, Np = (1,1·σsp(1) − 330)·Ap theo (224) với hao tổn thứ nhất; sức kháng Rb·Ac + min(Rsc; 330)·As với Rb nội suy theo Bảng 7 tại cấp bằng Rbp. Đây là kiểm tra nén đúng tâm lý thuyết, chưa kể độ lệch tâm ngẫu nhiên ea và mô men do trọng lượng bản thân khi tháo khuôn. Truyền lực đúng tâm không gây kéo nên không cần kiểm tra nứt ở giai đoạn này (9.3.1.2).",
+      "Transfer stage (9.2.1.4, 9.2.3): concentric transfer with all PC steel in compression, Np = (1.1·σsp(1) − 330)·Ap per (224) after first losses; resistance Rb·Ac + min(Rsc; 330)·As with Rb interpolated in Table 7 at class Rbp. This is a theoretical concentric check, without accidental eccentricity ea or self-weight moment at demoulding. Concentric transfer causes no tension, so no cracking check at this stage (9.3.1.2)."));
     row("Δσ5","MPa",loss.shrink);
     row("Δσ6","MPa",loss.flow);
     row(tr("Tổng hao tổn ≥ 100","Total losses ≥ 100"),"MPa",loss.total);
@@ -128,7 +128,8 @@ export function results(r,tr){
   for(const [id,model,label,color] of [["Q-S",e.qs,short,"#075586"],["Q-L",e.ql,long,"#b45119"]]){
     const demands=ultimate(id==="Q-S"?"IS":"IL").filter(c=>c.Q).map(c=>({N:c.N,capacity:c.Q,code:c.code}));
     if(model)add(id,"N–Q · "+label,model.points,color,demands);
-    if(model&&!model.use)notes.push(id+tr(" · Không tính đóng góp của đai."," · No transverse steel contribution."));
+    if(model&&!model.q)notes.push(id+tr(" · Không tính đóng góp của đai."," · No transverse steel contribution."));
+    else if(model&&!model.use)notes.push(id+(model.simple?tr(" · Không đạt (96), không tính đóng góp của đai."," · (96) not met, no transverse steel contribution."):tr(" · Không đạt (96): Qb theo (97) kèm Qsw."," · (96) not met: Qb per (97) plus Qsw.")));
   }
   const qj=e.qj;
   if(qj){
@@ -144,8 +145,8 @@ export function results(r,tr){
   const qsM=e.qs??e.ql;
   notes.push((qsM?.simple?tr("Cắt theo điều kiện đơn giản (93)–(96), (98), dải nghiêng (88) và φn 8.1.3.3.2; đúng cho tiết diện cách gối ≥ 2,5h0, gần gối thiên về an toàn. Qsw = 0 nếu thiếu dữ liệu hoặc không đạt (96).",
       "Shear by the simplified check (93)–(96), (98), strut (88) and φn 8.1.3.3.2; valid at ≥ 2.5h0 from supports and conservative nearer. No link credit if incomplete or (96) fails.")
-    :tr("Cắt theo tiết diện nghiêng (89)–(92), (96)–(98), dải nghiêng (88) và φn 8.1.3.3.2: lấy C nguy hiểm nhất trong [h0; 2h0]; khi không đạt (96) dùng Qb theo (97).",
-      "Shear on inclined sections (89)–(92), (96)–(98), strut (88) and φn 8.1.3.3.2, using the most critical C in [h0; 2h0]; Qb per (97) when (96) fails."))+
+    :tr("Cắt theo tiết diện nghiêng (89)–(92), (96)–(98), dải nghiêng (88) và φn 8.1.3.3.2: lấy C nguy hiểm nhất trong [h0; 3h0], Qsw dùng C0 ≤ 2h0; khi không đạt (96) dùng Qb theo (97) kèm Qsw.",
+      "Shear on inclined sections (89)–(92), (96)–(98), strut (88) and φn 8.1.3.3.2, using the most critical C in [h0; 3h0] with C0 ≤ 2h0 for Qsw; Qb per (97) plus Qsw when (96) fails."))+
     (qsM&&qsM.given&&!qsM.detailOk?tr(" Bước đai "+fmt(p.sw)+" mm > "+fmt(qsM.swMax)+" mm (10.3.4.3) nên không kể đai."," Link spacing "+fmt(p.sw)+" mm > "+fmt(qsM.swMax)+" mm (10.3.4.3), links not credited."):"")+
     tr(" Cần xác nhận b, h0 quy đổi và đai hữu hiệu cho vành khăn. Chưa kiểm tra mô men trên tiết diện nghiêng (8.1.3.4).",
       " Verify the annular conversion and effective links. Inclined-section bending (8.1.3.4) excluded.")+

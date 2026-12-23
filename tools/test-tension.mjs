@@ -84,4 +84,8 @@ assert.equal(axial.extra.serviceCases[0].wd,null);
   const {example1100}=await import('../js/example5574.js');
   const w=calculate5574({...example1100,wS:.2,wD:.1,loads:{II:[{NS:-3800,MS:0}]}}).extra.serviceCases[0].full.w;
   assert.ok(Math.abs(w-.2447)<.002,'a_crc kéo đúng tâm '+w);
+  // Thanh nằm trên biên Abt chỉ kể nửa diện tích: kéo đúng tâm không phụ thuộc hướng vòng thép (Gem-check-rev 02, T2-1)
+  const d600={...example1100,Do:600,t:100,Dp:500,Ds:500,N1:12,dpc:10.7,ns:12,ds:20,bw:null,hwork:null,wS:.2,wD:.1,loads:{II:[{NS:-2600,MS:0}]}};
+  const [w0,w1]=[0,1].map(phase=>calculate5574({...d600,phase}).extra.serviceCases[0].full.w);
+  close(w0,w1,1e-9);
 }

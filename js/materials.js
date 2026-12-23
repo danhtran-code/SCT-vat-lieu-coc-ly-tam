@@ -41,6 +41,10 @@ export const pcSteel = {
   bar835: bar(835,730), bar930: bar(930,810), bar1080: bar(1080,940),
 };
 
+// Rs = Rsc của thép thường (MPa) theo mác: CB300 → 260, CB400 → 350 (Bảng 13); SD345 (JIS G 3112) → 300 (giả thiết).
+export function passiveFy(grade){
+  return grade===300?260:grade===400?350:grade===345?300:0;
+}
 export function materials5574(p) {
   const mix = concrete.find(row => row.B === p.B);
   if (!mix) throw Error("Chọn cấp bê tông nặng trong bảng tra.");
