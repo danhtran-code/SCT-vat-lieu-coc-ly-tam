@@ -5,7 +5,19 @@ const s=section(v)
 assert.ok(Math.abs(s.max-(33*s.Ac-450*s.Ap)/1000)<1e-8)
 assert.ok(s.at(s.max).M<1e-8)
 assert.equal(s.at(s.max+1),null)
-for(const change of [{P:398},{n:5.5},{t:200},{p:350},{p:1000}])assert.throws(()=>section({...v,...change}))
+for(const change of [{P:398},{n:5.5},{t:200},{p:0},{p:1.1*1275/1.15+1}])assert.throws(()=>section({...v,...change}))
+// Gem-check-rev 01 T2-5: thép PC chịu nén đến −Rsc và σsp trên nhánh 2 của biểu đồ ba đoạn (6.2.4.3).
+{
+  const lo=section({...v,p:350}), hi=section({...v,p:1000}), c5=section({...v,p:350,Rsc:500})
+  // Nén đều: εb = 0,002 → thép PC: 350/2e5 − 0,002 = −0,00025 → σ = −50 MPa (chưa chạm Rsc)
+  assert.ok(Math.abs(lo.max-(33*lo.Ac+50*lo.Ap)/1000)<1e-6)
+  assert.equal(lo.max,c5.max)
+  const e0=.9*1275/1.15/2e5+(1000/(1275/1.15)-.9)/.1*(.002+.1*1275/1.15/2e5)
+  assert.ok(e0>.0045 && hi.max>0 && hi.min<0)
+  // Thép thường PRC có nén ban đầu σRC: kể vào TTGH I
+  const prc={...v,ns:10,ds:16,Ds:320,phase:1}
+  assert.ok(Math.abs(section({...prc,rc:60}).at(500).M-section(prc).at(500).M)>.01)
+}
 for(const B of [60,80,100]){
  const a=section({...v,B}),b=section({...v,B},2400)
  let delta=0
@@ -114,10 +126,29 @@ assert.equal(sample.extra.qs.at(1000).steel,0)
 assert.ok(sample.extra.qs.at(1000).capacity>sample.extra.ql.at(1000).capacity)
 assert.deepEqual([0,.25,.5,.75,1,1.01].map(phiN),[1,1.25,1.25,1.25,0,null])
 const alt={...example1100,wS:null,wD:null,NS:0,MS:100,ND:0,MD:80}
-const links=calculate5574({...alt,Asw:100,Rsw:240})
+const links=calculate5574({...alt,Asw:100,Rsw:240,shearMethod:'simple'})
 assert.equal(links.extra.ws,0)
 assert.equal(links.extra.qs.at(1000).steel,240)
-assert.equal(calculate5574({...alt,Asw:1,Rsw:200}).extra.qs.at(1000).steel,0)
+assert.equal(calculate5574({...alt,Asw:1,Rsw:200,shearMethod:'simple'}).extra.qs.at(1000).steel,0)
+// (89)–(92), mặc định: min theo C ∈ [h0; 2h0] của φn·1,5·Rbt·b·h0²/C + 0,75·qsw·C (Gem-check-rev 01, T2-4)
+{
+  const g=calculate5574({...alt,Asw:100,Rsw:240}).extra.qs, v=g.at(1000)
+  const q=g.q, T=v.concrete*1000*v.C/(1.5*v.phi*g.b*g.h*g.h)
+  const f=C=>1.5*v.phi*T*g.b*g.h*g.h/C/1000+.75*q*C/1000
+  const Cs=Array.from({length:2001},(_,i)=>g.h*(1+i/2000))
+  const best=Math.min(...Cs.map(f))
+  assert.ok(!g.simple && g.use && Math.abs(v.capacity-Math.min(v.strip,v.spacing,best))<1e-6*best)
+  assert.ok(v.capacity>=links.extra.qs.at(1000).capacity)
+  // Không đai: Qb = 0,75·φn·Rbt·b·h0 tại C = 2h0, gấp 1,5 lần (94)
+  const n=calculate5574(alt).extra.qs.at(1000), o=calculate5574({...alt,shearMethod:'simple'}).extra.qs.at(1000)
+  assert.ok(Math.abs(n.concrete/o.concrete-1.5)<1e-9 && n.C===2*calculate5574(alt).extra.qs.h)
+  // 10.3.4.3: bước đai > min(0,5h0; 300 mm) thì không kể đai
+  const wide=calculate5574({...alt,Asw:100,Rsw:240,sw:310}).extra.qs
+  assert.ok(!wide.detailOk && wide.q===0 && wide.at(1000).steel===0)
+  // Quy đổi b = 2t, h0 = D/2 + Dp/π
+  const ring=calculate5574({...alt,shearSec:'2t',bw:null,hwork:null}).extra.qs
+  assert.ok(ring.b===2*alt.t && Math.abs(ring.h-(alt.Do/2+(alt.Dp??980)/Math.PI))<1e-9 && ring.src.b==='2t')
+}
 // Để trống b, h0: lấy quy đổi vành khăn theo JP S-601-05 (b = 0.8be, h0 = 7/8·(D − t/2))
 {
   const auto=calculate5574({...alt,bw:null,hwork:null}).extra.qs;
@@ -136,6 +167,19 @@ const bed={...alt,jack:1050,relax:25,temp:12,bed:15,slip:1,spanPC:15000,creep:1.
 const transfer=calculate5574(bed)
 assert.deepEqual(transfer.errors,[])
 assert.ok(Math.abs(transfer.pre.loss.shrink-51)<1e-8)
+// 9.2.3 giai đoạn nén trước: Np = (1,1σsp(1) − 330)Ap ≤ Rb(Rbp)·Ac + min(Rsc; 330)·As (Gem-check-rev 01, T2-3.4)
+{
+  const L=transfer.pre.loss, A=Math.PI*transfer.t*(transfer.Do-transfer.t)
+  assert.equal(L.RbP,22)
+  assert.ok(Math.abs(L.Np-(1.1*(1050-L.l1)-330)*transfer.Ap/1000)<1e-9)
+  assert.ok(Math.abs(L.Nup-(22*(A-transfer.Ap-transfer.As)+330*transfer.As)/1000)<1e-9)
+  const {rbAt}=await import('../js/checks5574.js')
+  assert.equal(rbAt(32.5),18.25); assert.equal(rbAt(10),null)
+  // Eb theo hồ sơ thay Bảng 10
+  const e=calculate5574({...alt,EbUser:35000})
+  assert.ok(e.pre.Eb===35000 && e.pre.Ared>calculate5574(alt).pre.Ared)
+  assert.ok(calculate5574({...alt,EbUser:5}).errors.length)
+}
 assert.ok(Math.abs(transfer.pre.sp-901.86801)<1e-5)
 assert.equal(transfer.pre.P,transfer.pre.sp*transfer.Ap-transfer.pre.rc*transfer.As)
 assert.equal(calculate5574({...bed,jack:950,slip:0,temp:0,bed:0,creep:0}).pre.loss.total,100)

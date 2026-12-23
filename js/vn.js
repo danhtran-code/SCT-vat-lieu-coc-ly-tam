@@ -8,7 +8,7 @@ export const jisArea={7.1:40,9:64,10:78.5,10.7:90,11.2:100,12.6:125};
 
 // Symmetric about the bending plane. With phase 1 the PC ring is rotated
 // half a pitch, leaving a gap on the compression axis for a passive bar.
-export function section({D,t,P,n,d,B,R,S,E,p,pcArea,ns=0,ds=16,Ds=P,grade=400,phase=1},count=600){
+export function section({D,t,P,n,d,B,R,S,E,p,pcArea,ns=0,ds=16,Ds=P,grade=400,phase=1,Rsc=400,rc=0},count=600){
  const r=D/2,h=r-t,a=pcArea??Math.PI*d*d/4,A=Math.PI*t*(D-t)
  if(!Number.isInteger(ns)||ns<0||ns>300||ns===1||!(a>0&&Number.isFinite(a)))
    throw Error('Kiểm tra số thanh thép thường và diện tích PC.')
@@ -22,8 +22,14 @@ export function section({D,t,P,n,d,B,R,S,E,p,pcArea,ns=0,ds=16,Ds=P,grade=400,ph
  P-d<=2*h||P+d>=D||!Number.isInteger(n)||n<3||n>300||P*Math.sin(Math.PI/n)<=d||Ac<=0)
  throw Error('Kiểm tra kích thước, khoảng cách thanh và các số liệu dương.')
  const u=B<=60?.0035:.0033-(B-70)*.0005/30
- if(!concrete.some(row => row.B === B)||p>=.9*S||p<E*u||S/E+.002>=.015)
- throw Error(`Ngoài phạm vi mô hình thép chỉ chịu kéo. Cần ${(E*u).toFixed(2)} ≤ σsp < ${(.9*S).toFixed(2)} MPa và Rs/Es + 0,002 < 0,015. Kiểm tra hồ sơ, không tự điều chỉnh ứng suất để vượt kiểm tra.`)
+ // Thép PC theo biểu đồ ba đoạn 6.2.4.3 (19), (20): ε_s1 = 0,9Rs/Es, ε_s0 = Rs/Es + 0,002, tối đa 1,1Rs.
+ // Khi nén: σ = Es·ε, không quá Rsc (Bảng 13: 400 MPa tải ngắn hạn, 500 MPa dài hạn).
+ const e1=.9*S/E,de=.002+.1*S/E
+ const pcStress=e=>e<0?Math.max(E*e,-Rsc):e<=e1?E*e:S*Math.min(1.1,.9+.1*(e-e1)/de)
+ // Biến dạng ban đầu ứng với p (nghịch đảo của biểu đồ), kể cả khi p > 0,9Rs.
+ const e0=p<=.9*S?p/E:e1+(p/S-.9)/.1*de
+ if(!concrete.some(row => row.B === B)||!(p>0)||p>=1.1*S||e0>=.015||S/E+.002>=.015||!(Rsc>0)||!(rc>=0))
+ throw Error(`Ngoài phạm vi mô hình thép PC. Cần 0 < γsp·σsp < ${(1.1*S).toFixed(2)} MPa (1,1Rs) và Rs/Es + 0,002 < 0,015. Kiểm tra hồ sơ, không tự điều chỉnh ứng suất để vượt kiểm tra.`)
  const offset=ns&&phase?Math.PI/n:0
  const bars=Array.from({length:n},(_,i)=>P/2*Math.cos(2*Math.PI*i/n+offset))
  const passive=Array.from({length:ns},(_,i)=>{
@@ -52,9 +58,9 @@ export function section({D,t,P,n,d,B,R,S,E,p,pcArea,ns=0,ds=16,Ds=P,grade=400,ph
  function state(q){
    const upper=Math.min(1,1+2*q),lower=Math.max(-1,2*q-1)
    const f=y=>upper+(lower-upper)*(r-y)/D
-   const cap=ns && f(lowPassive)<0 ? .025/-f(lowPassive):Infinity
+   const cap=ns && f(lowPassive)<0 ? (.025+rc/200000)/-f(lowPassive):Infinity
    const compression=upper>0?(u-(u-.002)*Math.max(lower/upper,0))/upper:Infinity
-   const scale=Math.min(cap,compression,f(lowest)<0?(.015-p/E)/-f(lowest):Infinity)
+   const scale=Math.min(cap,compression,f(lowest)<0?(.015-e0)/-f(lowest):Infinity)
    const top=scale*upper,bottom=scale*lower
    const concrete=y=>R*Math.max(0,Math.min(1,scale*f(y)/.0015))
    let N=0,M=0
@@ -63,13 +69,12 @@ export function section({D,t,P,n,d,B,R,S,E,p,pcArea,ns=0,ds=16,Ds=P,grade=400,ph
      N+=F; M+=F*y
    }
    for(const y of bars){
-     const e=p/E-scale*f(y),e1=.9*S/E
-     const stress=e<=e1?E*e:S*Math.min(1.1,.9+.1*(e-e1)/(.002+.1*S/E))
+     const stress=pcStress(e0-scale*f(y))
      const F=a*(stress+concrete(y))
      N-=F; M-=F*y
    }
    for(const {y} of passive){
-     const stress=Math.max(-fy,Math.min(fy,200000*scale*f(y)))
+     const stress=Math.max(-fy,Math.min(fy,200000*scale*f(y)+rc))
      const F=as*(stress-concrete(y))
      N+=F; M+=F*y
    }
@@ -128,8 +133,9 @@ export function calculate5574(input) {
     const args={ns,ds,Ds:Ds??g.Dp,grade,phase,pcArea:g.materials.steel?.family==="jis"?jisArea[g.dpc]:undefined,D:g.Do, t:g.t, P:g.Dp, n:g.N1, d:g.dpc, B, R:Rb, S:Rs, E:Es};
     g.pre=prestress(g,args);
     g.p.sp=g.pre.sp;
-    model=designSection(args,g.pre.sp);
-    long=designSection({...args,R:Rb*.9},g.pre.sp);
+    args.rc=g.pre.rc||0;
+    model=designSection({...args,Rsc:400},g.pre.sp);
+    long=designSection({...args,R:Rb*.9,Rsc:500},g.pre.sp);
     extra=checks(g,model,long);
   } catch (e) {
     return { ...g, errors: [e.message] };

@@ -45,7 +45,7 @@ PRC D1100, t140, vòng 980 mm, 22 PC Ø12,6 và 22 RC Ø16 CB400-V. Với dữ l
 
 ## PRC và phạm vi kiểm tra
 
-- Trong tab 5574, tính biến dạng ở từng thanh theo mặt phẳng biến dạng. Thép thường không có biến dạng căng ban đầu. Trừ phần bê tông bị chiếm chỗ và cộng nội lực thép, kể cả phía nén. Dùng biểu đồ hai đoạn theo 6.2.4, Eₛ 200 000 MPa và Bảng 13 cho CB300-V, CB400-V. Theo 9.2.1.6, tại cùng N lấy mô men nhỏ hơn ứng với γsp 0,9 và 1,1. Kiểm tra lại giới hạn của mô hình PC chỉ chịu kéo cho cả hai hệ số.
+- Trong tab 5574, tính biến dạng ở từng thanh theo mặt phẳng biến dạng. Thép thường không căng nhưng có nén ban đầu σRC bằng hao tổn co ngót và từ biến (9.1), kể vào cả TTGH I. Trừ phần bê tông bị chiếm chỗ và cộng nội lực thép, kể cả phía nén. Dùng biểu đồ hai đoạn theo 6.2.4, Eₛ 200 000 MPa và Bảng 13 cho CB300-V, CB400-V. Theo 9.2.1.6, tại cùng N lấy mô men nhỏ hơn ứng với γsp 0,9 và 1,1. Thép PC theo biểu đồ ba đoạn (19), (20); biến dạng ban đầu lấy theo nghịch đảo biểu đồ nên γsp·σsp được vượt 0,9Rs, miễn nhỏ hơn 1,1Rs. Khi biến dạng nén của bê tông lớn hơn biến dạng căng, thép PC chuyển sang chịu nén đàn hồi, giới hạn Rsc = 400 MPa cho đường ngắn hạn và 500 MPa cho đường dài hạn (Bảng 13, chú thích 1).
 - TCVN 5574:2018 viện dẫn TCVN 1651-2:2008. Bản trong Ref là 2018. Cần kiểm tra chứng chỉ, sự phù hợp giữa phiên bản và khả năng neo trước khi áp dụng. TCVN 6284-3:1997 quy định dây tôi và ram, cần xác nhận sự tương thích của thanh PC thực tế.
 - [JIS G 3532:2011](https://kikakurui.com/g3/G3532-2011-01.html) mục 7.6 cho cơ tính SWM-C. Chưa gán Rsw theo TCVN từ cường độ kéo đứt. [JIS A 5373:2016](https://kikakurui.com/a5/A5373-2016-01.html) dùng đối chiếu sản phẩm.
 

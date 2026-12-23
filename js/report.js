@@ -175,8 +175,12 @@ export function r5Tension(r,lang="vi") {
   if(d){
     const label=d.limit==null?(en?"Outside N range":"Ngoài miền N"):d.M>d.limit?(en?"Moment exceeded":"Vượt M"):(en?"Inside curve":"Trong đường bao");
     const axial=d.exceedsTs?(en?"Beyond −Ts":"Vượt mốc −Ts"):"—";
-    lines.push({t:"table",head:["N (kN)","|M| (kN·m)","Mu (kN·m)","N–M","Ts"],cols:[28,30,30,40,35],align:["r","r","r","c","c"],
-      rows:[{cells:[fmt(d.N),fmt(d.M),fmt(d.limit),label,axial]}]});
+    const al=(v)=>v==null?(en?"Outside":"Ngoài miền"):d.M>v?(en?"Exceeded":"Vượt"):(en?"Within":"Đạt");
+    lines.push({t:"table",head:["N (kN)","|M| (kN·m)","Mu (kN·m)","N–M","Ts","Mal (kN·m)",en?"Long term":"Dài hạn","Mas (kN·m)",en?"Short term":"Ngắn hạn"],
+      cols:[20,20,20,26,22,22,20,22,20],align:["r","r","r","c","c","r","c","r","c"],
+      rows:[{cells:[fmt(d.N),fmt(d.M),fmt(d.limit),label,axial,fmt(d.Mal),al(d.Mal),fmt(d.Mas),al(d.Mas)]}]});
+    lines.push({t:"note",s:en?"Mu is the nominal failure curve (γm = 1, JIS A 5373 / COPITA) and has no safety margin. Compare service actions with the allowable long-term (Mal) and short-term (Mas) curves of JP S-601-05."
+      :"Mu là đường phá hoại danh nghĩa (γm = 1, JIS A 5373 / COPITA), chưa có hệ số an toàn. Nội lực sử dụng cần so với đường cho phép dài hạn (Mal) và ngắn hạn (Mas) theo JP S-601-05."});
   }
   const series={id:"M–N",color:"#075586",points:r.mn.points.filter(pt=>pt.N<=0),
     demands:d?.N<0?[{...d,code:"N–M"}]:[],signLabel:en?"N < 0 tension":"N < 0 kéo"};
@@ -376,6 +380,9 @@ export function buildReport(r, info, lang = "vi") {
     `I_{e} = \\f{π}{64}(D_{o}^{4} − D_{i}^{4}) + \\f{n − 1}{2}A_{p}\\f{D_{p}^{2}}{4}${prc ? " + \\f{n_{r} − 1}{2}A_{r}\\f{D_{r}^{2}}{4}" : ""};   Z_{e} = \\f{2I_{e}}{D_{o}}`,
   ] });
   if (prc) B.push({ t: "note", s: L.prc(r.ns, f(r.ds, 1), f(r.Dr, 0), f(r.fry, 0)) });
+  B.push({ t: "note", s: lang === "en"
+    ? "A_{p} uses the circular area π·Ø²/4, as in the JIS A 5373 and Japan Pile calculations this tab is checked against. The TCVN 5574 tab uses the JIS G 3137 Table 5 nominal area (e.g. Ø7.1: 40 mm² vs 39.6 mm²); the difference is ≤ 1 %."
+    : "A_{p} tính theo diện tích hình tròn π·Ø²/4, như cách tính của JIS A 5373 và Japan Pile mà tab này đối chiếu. Tab TCVN 5574 dùng diện tích danh nghĩa Bảng 5 JIS G 3137 (ví dụ Ø7,1: 40 mm² so với 39,6 mm²); chênh lệch ≤ 1 %." });
 
   B.push({ t: "h2", s: `1.2. ${M.t12}` });
   B.push({ t: "eq", lines: [

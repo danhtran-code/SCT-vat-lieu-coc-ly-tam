@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="b88421d653ab">
+<meta name="app-version" content="ba2addc7c2d4">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SCT vật liệu cọc ly tâm – TCVN 7888 và TCVN 5574</title>
 <meta name="description" content="Tính sức chịu tải theo vật liệu cọc bê tông ly tâm ứng lực trước theo TCVN 7888 và TCVN 5574, xuất báo cáo PDF và Excel.">
@@ -106,6 +106,7 @@
           <label id="rs-edit">R<sub>s</sub> theo hồ sơ (MPa)<input name="Rs" type="number" step="any" min="0"></label>
           <label id="es-edit">E<sub>s</sub> theo hồ sơ (MPa)<input name="Es" type="number" step="any" min="0"></label>
           <label>σ<sub>sp</sub> sau hao tổn (MPa)<input name="sp" type="number" step="any" required min="0"></label>
+          <label>E<sub>b</sub> theo hồ sơ (MPa)<input name="EbUser" type="number" step="any" min="0" placeholder="Bảng 10"></label>
         </div>
         <p class="hint" id="effective"></p>
         <p class="hint" id="pc-ref"></p>
@@ -138,6 +139,8 @@
         </div><p class="hint">Hai tổ hợp cùng chiều uốn. Tự xác nhận giới hạn theo Bảng 17, môi trường và hồ sơ. Nhập 0 để yêu cầu không nứt với tải theo 9.3.1.3.</p></fieldset>
       <fieldset><legend>Lực cắt · N–Q</legend>
         <div class="grid2">
+          <label>Phương pháp cắt<select name="shearMethod"><option value="general">Tiết diện nghiêng (89)–(92)</option><option value="simple">Đơn giản (93)–(95)</option></select></label>
+          <label>Quy đổi vành khăn<select name="shearSec"><option value="JP">JP S-601-05: b = 0,8be, h₀ = j</option><option value="2t">b = 2t, h₀ = D/2 + Dp/π</option></select></label>
           <label>b quy đổi (mm)<input type="number" min="0" step="any" name="bw"></label>
           <label>h₀ quy đổi (mm)<input type="number" min="0" step="any" name="hwork"></label>
           <label>Bước đai (mm)<input type="number" min="0" step="any" name="sw"></label>
@@ -146,7 +149,7 @@
           <label>Thông số Qu JIS<select name="qjBasis"><option value="vn">TCVN 5574 (Rb, Rsw, 0,9P)</option><option value="jp">Theo file Nhật (σcu, 4.2)</option></select></label>
           <label>Fc cho Qu JIS (MPa)<input type="number" min="0" max="85" step="any" name="fcQ"></label>
           <label>M/Qd cho Qu JIS<input type="number" min="0" step="any" name="mqd" placeholder="1"></label>
-        </div><p class="hint">Để trống b, h₀ thì lấy quy đổi vành khăn theo JP S-601-05: b = 0,8·be, h₀ = 7/8·(D − t/2). Áp dụng (93) cách gối ≥ 2,5h₀. Chỉ nhập Asw khi đã xác nhận cấu tạo theo 10.3 và nhánh hữu hiệu. Thiếu dữ liệu đai sẽ bỏ Qsw.</p>
+        </div><p class="hint">Mặc định tính theo tiết diện nghiêng (89)–(92) với C nguy hiểm nhất trong [h₀; 2h₀]. Điều kiện đơn giản (93) cho kết quả nhỏ hơn và đúng cho tiết diện cách gối ≥ 2,5h₀; gần gối tiêu chuẩn cho tăng Q<sub>b,1</sub> nên (93) vẫn thiên về an toàn. Để trống b, h₀ thì lấy theo quy đổi đã chọn. Đai chỉ được kể khi bước đai ≤ min(0,5h₀; 300 mm), 250 mm với B70–B100 (10.3.4.3), và thỏa (98). Chỉ nhập Asw khi đã xác nhận nhánh đai hữu hiệu.</p>
         <p class="hint">Đường Q-JIS (nét đứt) là Qu tham khảo theo JP S-601-05 (4.5). Mặc định dùng thông số TCVN 5574 ở TTGH I: Fc = R<sub>b</sub>, wσy = R<sub>sw</sub>, σe = 0,9·P/A<sub>red</sub>, thiếu đai thì bỏ số hạng đai như (93). Chọn "Theo file Nhật" để so với file JP: Fc = σ<sub>cu</sub> tab 7888 (≤ 85 MPa), thiếu đai lấy pw·wσy nhỏ nhất (4.2). Ô Fc nhập tay ghi đè cả hai. Để trống M/Qd thì lấy 1. Q-JIS chỉ để tham khảo, không thay (88), (93).</p></fieldset>
     </div>
     <div id="r5-inputs">
@@ -273,12 +276,12 @@
 <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=861708a714",
-    "./js/calc.js": "./js/calc.js?v=b35c7c927a",
-    "./js/checks5574.js": "./js/checks5574.js?v=7e23765eba",
+    "./js/app.js": "./js/app.js?v=2a86b3d9c1",
+    "./js/calc.js": "./js/calc.js?v=9446d24ee7",
+    "./js/checks5574.js": "./js/checks5574.js?v=aae64afd76",
     "./js/data.js": "./js/data.js?v=a1c028d7b5",
     "./js/example5574.js": "./js/example5574.js?v=e5d9340580",
-    "./js/export-xlsx.js": "./js/export-xlsx.js?v=3cf0660f0f",
+    "./js/export-xlsx.js": "./js/export-xlsx.js?v=ab63f18afb",
     "./js/figures.js": "./js/figures.js?v=c054c4209a",
     "./js/fmt.js": "./js/fmt.js?v=eb5ef18c80",
     "./js/jpp-data.js": "./js/jpp-data.js?v=c2fa796a54",
@@ -287,15 +290,15 @@
     "./js/materials.js": "./js/materials.js?v=e8a4ba97a7",
     "./js/render-html.js": "./js/render-html.js?v=5f562330ac",
     "./js/render-pdf.js": "./js/render-pdf.js?v=8aef22b7ec",
-    "./js/report.js": "./js/report.js?v=b4305f966d",
-    "./js/results5574.js": "./js/results5574.js?v=826c016488",
+    "./js/report.js": "./js/report.js?v=30e7ad25bc",
+    "./js/results5574.js": "./js/results5574.js?v=57bb1c2943",
     "./js/rows.js": "./js/rows.js?v=293e177fe5",
-    "./js/view5574.js": "./js/view5574.js?v=3f851bf851",
-    "./js/vn.js": "./js/vn.js?v=8340bed8d3"
+    "./js/view5574.js": "./js/view5574.js?v=0e74760a24",
+    "./js/vn.js": "./js/vn.js?v=e5032c9605"
   }
 }
 </script>
 <!-- importmap:end -->
-<script type="module" src="js/app.js?v=861708a714"></script>
+<script type="module" src="js/app.js?v=2a86b3d9c1"></script>
 </body>
 </html>

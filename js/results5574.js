@@ -26,8 +26,9 @@ export function results(r,tr){
     combinationRows.push([code,fmt(N),fmt(M),fmt(limit?.M),moment,fmt(Q),fmt(Q?v?.capacity:null),shear]);
     if(Q&&v){
       row(code+" · φn","—",v.phi,null,3);
-      row(code+" · Qb,1","kN",v.concrete);
-      row(code+" · Qsw,1","kN",v.steel);
+      if(v.C!=null)row(code+" · C","mm",v.C,null,0);
+      row(code+(v.C!=null?" · Qb (90)":" · Qb,1 (94)"),"kN",v.concrete);
+      row(code+(v.C!=null?" · Qsw (91)":" · Qsw,1 (95)"),"kN",v.steel);
       row(code+" · (88)","kN",v.strip);
     }
     const j=Q&&c.id==="IS"&&e.qj&&N>=e.qj.points[0].N&&N<=e.qj.points.at(-1).N?e.qj.at(N):null;
@@ -41,8 +42,10 @@ export function results(r,tr){
       const w=total?c.ws:c.wd,allow=total?p.wS:p.wD;
       const axialCrack=M===0 && -N>e.Ncrc;
       if(N<0 && M===0)row(c.code+(total?" S":" L")+" · Ncrc (165)","kN",-N,e.Ncrc,2,axialCrack?tr("Vượt (165)","Exceeds (165)"):tr("Chưa vượt","Within"));
-      const crack=!state?tr("Ngoài miền","Out of range"):state.review?tr("Vượt (165)","Exceeds (165)"):state.cracked?tr("Nứt","Cracked"):tr("Chưa nứt","Uncracked");
-      const verdict=axialCrack&&!state?.cracked?(allow===0?fail:tr("Xem (165)","See (165)")):!state?missing:allow===0?(state.cracked?fail:pass):allow==null?tr("Thiếu [a]","No [a]"):w==null?missing:w>allow?fail:pass;
+      // N nén lớn hơn đầu nén của đường nứt: bê tông đạt εb2 trước khi nứt, không xác định được Mcrc ở TTGH II.
+      const overN=!state && e.cr?.length && N>Math.max(...e.cr.map(q=>q.N));
+      const crack=overN?tr("Nén vượt miền","Compression beyond"):!state?tr("Ngoài miền","Out of range"):state.review?tr("Vượt (165)","Exceeds (165)"):state.cracked?tr("Nứt","Cracked"):tr("Chưa nứt","Uncracked");
+      const verdict=axialCrack&&!state?.cracked?(allow===0?fail:tr("Xem (165)","See (165)")):overN?tr("Xem TTGH I","See ULS"):!state?missing:allow===0?(state.cracked?fail:pass):allow==null?tr("Thiếu [a]","No [a]"):w==null?missing:w>allow?fail:pass;
       serviceRows.push([c.code+(total?" S":" L"),fmt(N),fmt(M),fmt(state?.limit),crack,fmt(w,4),fmt(allow,4),verdict]);
     }
     if(c.total){
@@ -65,7 +68,7 @@ export function results(r,tr){
   section(tr("TTGH II · Nứt ngắn hạn (S) và dài hạn (L)","SLS · Short (S) and long-term (L) cracking"),
     [tr("Mã","ID"),"N (kN)","M (kN·m)","Mcrc (kN·m)",tr("Nứt","Crack"),"a (mm)","[a] (mm)",tr("Kết quả","Result")],serviceRows);
   notes.push(tr("Kết quả so sánh từng điều kiện theo dữ liệu đã nhập. Xác minh các giả thiết trước khi dùng cho thiết kế. ","Each comparison is conditional on the inputs. Verify assumptions before design use. ")+
-    "Eb = "+pre.Eb+" MPa, Ared = "+fmt(pre.Ared)+" mm², Rb,L = "+fmt(.9*p.Rb)+" MPa.");
+    "Eb = "+pre.Eb+" MPa"+(pre.EbUser?tr(" (theo hồ sơ)"," (project data)"):tr(" (Bảng 10)"," (Table 10)"))+", Ared = "+fmt(pre.Ared)+" mm², Rb,L = "+fmt(.9*p.Rb)+" MPa.");
   notes.push(tr("N âm là kéo. TTGH I dùng mô hình biến dạng 9.2.4. TTGH II dùng (87) và 9.3.2.2.5. Lấy φ3 = 1,2 khi kéo. Nếu kéo dọc đã gây nứt, lấy ψs = 1. Cắt theo 8.1.3.3.2 chỉ xét đến ứng suất kéo trung bình Rbt. Kiểm tra riêng neo, đầu và mối nối cọc.",
     "Negative N denotes tension. ULS uses 9.2.4. SLS uses (87) and 9.3.2.2.5. Use φ3 = 1.2 in tension and ψs = 1 if axial tension alone causes cracking. Shear per 8.1.3.3.2 stops at mean tensile stress Rbt. Verify anchorage, pile heads and joints separately."));
   notes.push(tr("Kéo đúng tâm kiểm tra thêm theo (52) và (165) với Ncrc = Rbt,ser·Ared + P (P là ngoại lực, 9.3.1.4). Mốc (165) gần trùng đầu kéo của đường nứt phi tuyến. Khi vượt (165) nhưng đường phi tuyến chưa cho nứt, cần kiểm tra riêng bề rộng nứt.",
@@ -77,8 +80,15 @@ export function results(r,tr){
     loss.first.forEach((v,i)=>row("Δσ"+(i+1),"MPa",v));
     row("Σ Δσ1…4","MPa",loss.l1);
     row("Rbp","MPa",p.Rbp);
-    row("σbp","MPa",loss.bp,p.Rbp==null?null:p.Rbp*p.transfer);
-    if(!p.Rbp)notes.push(tr("Thiếu Rbp để kiểm tra truyền lực theo 9.1.11.","Supply Rbp for transfer verification under 9.1.11."));
+    row("σbp (9.1.11)","MPa",loss.bp,p.Rbp==null?null:p.Rbp*p.transfer);
+    if(loss.RbP!=null){
+      row("Rb(Rbp)","MPa",loss.RbP);
+      row("Np (224) · 9.2.3","kN",loss.Np,loss.Nup);
+    }
+    if(!p.Rbp)notes.push(tr("Thiếu Rbp để kiểm tra truyền lực theo 9.1.11 và 9.2.3.","Supply Rbp for transfer verification under 9.1.11 and 9.2.3."));
+    else if(loss.RbP==null)notes.push(tr("Rbp ngoài B15–B100 của Bảng 7, chưa kiểm tra độ bền giai đoạn nén trước (9.2.3).","Rbp outside B15–B100 of Table 7; transfer-stage strength (9.2.3) not checked."));
+    else notes.push(tr("Giai đoạn nén trước (9.2.1.4, 9.2.3): truyền lực đúng tâm, toàn bộ thép PC ở vùng nén, Np = (1,1·σsp(1) − 330)·Ap theo (224) với hao tổn thứ nhất; sức kháng Rb·Ac + min(Rsc; 330)·As với Rb nội suy theo Bảng 7 tại cấp bằng Rbp. Chưa kể mô men do trọng lượng bản thân khi tháo khuôn. Truyền lực đúng tâm không gây kéo nên không cần kiểm tra nứt ở giai đoạn này (9.3.1.2).",
+      "Transfer stage (9.2.1.4, 9.2.3): concentric transfer with all PC steel in compression, Np = (1.1·σsp(1) − 330)·Ap per (224) after first losses; resistance Rb·Ac + min(Rsc; 330)·As with Rb interpolated in Table 7 at class Rbp. Self-weight moment at demoulding excluded. Concentric transfer causes no tension, so no cracking check at this stage (9.3.1.2)."));
     row("Δσ5","MPa",loss.shrink);
     row("Δσ6","MPa",loss.flow);
     row(tr("Tổng hao tổn ≥ 100","Total losses ≥ 100"),"MPa",loss.total);
@@ -89,6 +99,11 @@ export function results(r,tr){
   row("σsp","MPa",pre.sp);
   row("P","kN",pre.P/1000);
   if(r.As)row("σRC","MPa",pre.rc);
+  if(e.serviceCases.some(c=>[c.NS,c.ND].some(N=>N!=null&&e.cr?.length&&N>Math.max(...e.cr.map(q=>q.N))&&!(c.total?c.full:c.sust))))
+    notes.push(tr("Tổ hợp TTGH II có N nén lớn hơn đầu nén của đường hình thành nứt: bê tông chịu nén đạt εb2 trước khi nứt, nên không xác định Mcrc ở mức lực dọc này. Kiểm tra độ bền nén theo TTGH I.",
+      "A SLS combination has compression above the compression end of the cracking curve: concrete reaches εb2 before cracking, so Mcrc is undefined at this axial force. Check compressive strength at ULS."));
+  if(r.As&&p.grade===345)notes.push(tr("Thép thường SD345 (JIS G 3112) không có trong Bảng 13 TCVN 5574. Giả thiết Rs = Rsc = 345/1,15 = 300 MPa theo (14), Es = 200 000 MPa; cần xác nhận căn cứ áp dụng.",
+    "SD345 (JIS G 3112) bars are not in TCVN 5574 Table 13. Assumed Rs = Rsc = 345/1.15 = 300 MPa per (14), Es = 200 000 MPa; confirm the basis of use."));
   if(pre.missingRC)notes.push(tr("Thiếu ứng suất nén trong RC do co ngót, từ biến. Tạm lấy 0 MPa. Xác nhận theo 9.1.10.","RC compression due to shrinkage and creep missing. Assumed zero. Verify 9.1.10."));
   notes.push(tr("S và L lần lượt là ngắn và dài hạn. TTGH I dùng γb1 = 1 và 0,9. TTGH II dùng chung ngưỡng hình thành nứt theo 6.1.4.6, 9.3.2.2.5 khi cùng ứng suất trước. Hai đường trùng nhau. Chấm là nội lực đã nhập.",
     "S and L denote short and long term. ULS uses γb1 = 1 and 0.9. The two crack initiation curves coincide for equal prestress per 6.1.4.6 and 9.3.2.2.5. Dots are entered actions."));
@@ -126,14 +141,23 @@ export function results(r,tr){
       (qj.given?tr(" (theo Asw, sw, Rsw)"," (from Asw, sw, Rsw)"):qj.vn?tr(" (chưa nhập đai, bỏ số hạng đai như (93))"," (no links entered, no link term as in (93))"):tr(" (giá trị nhỏ nhất lý thuyết (4.2) = 1,225·(Dp + dp)/be, dp = "," (theoretical minimum (4.2) = 1.225·(Dp + dp)/be, dp = ")+fmt(qj.dp,2)+" mm)")+". "+
       (qj.vn?tr("Thông số TCVN 5574 ở TTGH I: Fc = Rb, wσy = Rsw, σe = 0,9·P/Ared (γsp = 0,9).","TCVN 5574 ULS parameters: Fc = Rb, wσy = Rsw, σe = 0.9·P/Ared (γsp = 0.9)."):tr("Thông số theo file Nhật: Fc = σcu (≤ 85), σe = P/Ared.","Japanese workbook parameters: Fc = σcu (≤ 85), σe = P/Ared.")));
   }
-  notes.push(tr("Cắt theo (88), (93)–(96), (98) và 8.1.3.3.2. Chỉ xét cách gối ≥ 2,5h0. Cần xác nhận b, h0 quy đổi, cấu tạo 10.3 và đai hữu hiệu cho vành khăn. Qsw = 0 nếu thiếu dữ liệu hoặc không đạt (96). Chưa kiểm tra mô men trên tiết diện nghiêng.",
-    "Shear per (88), (93)–(96), (98) and 8.1.3.3.2 at ≥ 2.5h0 from supports. Verify effective annular dimensions, links and detailing per 10.3. No link credit if incomplete or (96) fails. Inclined section bending excluded.")+
+  const qsM=e.qs??e.ql;
+  notes.push((qsM?.simple?tr("Cắt theo điều kiện đơn giản (93)–(96), (98), dải nghiêng (88) và φn 8.1.3.3.2; đúng cho tiết diện cách gối ≥ 2,5h0, gần gối thiên về an toàn. Qsw = 0 nếu thiếu dữ liệu hoặc không đạt (96).",
+      "Shear by the simplified check (93)–(96), (98), strut (88) and φn 8.1.3.3.2; valid at ≥ 2.5h0 from supports and conservative nearer. No link credit if incomplete or (96) fails.")
+    :tr("Cắt theo tiết diện nghiêng (89)–(92), (96)–(98), dải nghiêng (88) và φn 8.1.3.3.2: lấy C nguy hiểm nhất trong [h0; 2h0]; khi không đạt (96) dùng Qb theo (97).",
+      "Shear on inclined sections (89)–(92), (96)–(98), strut (88) and φn 8.1.3.3.2, using the most critical C in [h0; 2h0]; Qb per (97) when (96) fails."))+
+    (qsM&&qsM.given&&!qsM.detailOk?tr(" Bước đai "+fmt(p.sw)+" mm > "+fmt(qsM.swMax)+" mm (10.3.4.3) nên không kể đai."," Link spacing "+fmt(p.sw)+" mm > "+fmt(qsM.swMax)+" mm (10.3.4.3), links not credited."):"")+
+    tr(" Cần xác nhận b, h0 quy đổi và đai hữu hiệu cho vành khăn. Chưa kiểm tra mô men trên tiết diện nghiêng (8.1.3.4).",
+      " Verify the annular conversion and effective links. Inclined-section bending (8.1.3.4) excluded.")+
     " b/h0 = "+fmt(e.qs?.b??p.bw)+"/"+fmt(e.qs?.h??p.hwork)+" mm, Asw = "+fmt(p.Asw)+" mm², sw = "+fmt(p.sw)+" mm, Rsw = "+fmt(p.Rsw)+" MPa.");
   if(e.qs||e.ql)notes.push(tr(
     "Đường N–Q: đầu nén về Q = 0 khi σm = Rb (φn = 0). Đầu kéo dừng ở σt = Rbt (φn = 0,5), giới hạn áp dụng của 8.1.3.3.2; từ đó vẽ đoạn thẳng đứng xuống Q = 0 vì tiêu chuẩn không cho tính khả năng chịu cắt khi σt > Rbt.",
     "N–Q curve: the compression end reaches Q = 0 at σm = Rb (φn = 0). The tension end stops at σt = Rbt (φn = 0.5), the limit of 8.1.3.3.2, and is closed by a vertical segment to Q = 0 since the standard gives no shear capacity for σt > Rbt."));
   const qa=e.qs?.auto;
-  if(qa&&(e.qs.src.b==="JP"||e.qs.src.h==="JP"))notes.push(tr(
+  if(qa&&qa.mode==="2t"&&(e.qs.src.b==="2t"||e.qs.src.h==="2t"))notes.push(tr(
+    "b, h0 để trống được lấy theo bề rộng sườn thực của vành khăn b = 2t và h0 từ mép nén đến trọng tâm nửa vòng thép chịu kéo, h0 = D/2 + Dp/π. TCVN 5574 không quy định tiết diện vành khăn; đây là giả thiết thiết kế, cần người thiết kế xác nhận.",
+    "Blank b, h0 use the actual web width of the annulus b = 2t and h0 from the compression face to the centroid of the tensile half ring, h0 = D/2 + Dp/π. TCVN 5574 has no provision for annular sections; this is a design assumption to be confirmed by the designer."));
+  if(qa&&qa.mode!=="2t"&&(e.qs.src.b==="JP"||e.qs.src.h==="JP"))notes.push(tr(
     "b, h0 để trống được lấy theo quy đổi tiết diện vành khăn của JP S-601-05 mục (4)(e): b = 0,80·be, h0 = j = 7/8·(D − t/2), với be = α·π·t·(D − t)/D, α = 1,19 − 1,24·t/D = "+fmt(qa.alpha,3)+"; be = "+fmt(qa.be,1)+" mm, d = "+fmt(qa.d,1)+" mm. TCVN 5574 không quy định tiết diện vành khăn; đây là giả thiết thiết kế, cần người thiết kế xác nhận.",
     "Blank b, h0 are taken from the annular-section conversion of JP S-601-05 clause (4)(e): b = 0.80·be, h0 = j = 7/8·(D − t/2), where be = α·π·t·(D − t)/D, α = 1.19 − 1.24·t/D = "+fmt(qa.alpha,3)+"; be = "+fmt(qa.be,1)+" mm, d = "+fmt(qa.d,1)+" mm. TCVN 5574 has no provision for annular sections; this is a design assumption to be confirmed by the designer."));
   const head=[tr("Đại lượng","Quantity"),tr("Đơn vị","Unit"),tr("Giá trị","Value"),tr("Giới hạn","Limit"),tr("Kết quả","Result")];

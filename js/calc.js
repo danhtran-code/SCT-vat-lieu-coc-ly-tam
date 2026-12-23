@@ -212,7 +212,9 @@ export function calculate(input) {
     const x=N>mn.Nmin && N<mn.Nmax ? solveX(N,base,p) : NaN;
     const limit=N===mn.Nmin || N===mn.Nmax ? 0 : Number.isFinite(x) ? sectionForces(x,base,p).M*num(p.kMu) : null;
     const exceeded = Object.entries({Ral,Pmax,Ras}).filter(([,value])=>N>value).map(([key])=>key);
-    mn.demand={N,M,limit,exceedsTs:N < -Ts,exceeded};
+    // Đường cực hạn có γm = 1 (phá hoại danh nghĩa); so thêm với M–N cho phép dài hạn và ngắn hạn (JP S-601-05).
+    const Mal=allow.long.at(N), Mas=allow.short.at(N);
+    mn.demand={N,M,limit,exceedsTs:N < -Ts,exceeded,Mal,Mas};
   }
 
   // ---------------------------------------------------------------- vận chuyển
@@ -432,7 +434,8 @@ export function allowCurve(s, p, a) {
     const Np = ((a.sca - a.sta) / 2 - s.sce) * kN;
     const M = (N) => Math.max(0, kM * Math.min(a.sca - s.sce - N / kN, s.sce + N / kN + a.sta));
     const Ns = [Nmin, ...(Nmin < 0 && Np > 0 ? [0] : []), Np, ...(Np < 0 && Nmax > 0 ? [0] : []), Nmax];
-    return { Ae, Nmin, Nmax, M0: M(0), points: Ns.map((N) => ({ N, M: M(N) })), model: "elastic" };
+    const at = (N) => (N >= Nmin && N <= Nmax ? M(N) : null);
+    return { Ae, Nmin, Nmax, M0: M(0), points: Ns.map((N) => ({ N, M: M(N) })), model: "elastic", at };
   }
   const lim = { ec: a.sca / s.Ec, er: a.sra / s.Er };
   const Nmin = sectionForces(-Infinity, s, p, lim).N, Nmax = sectionForces(Infinity, s, p, lim).N;
@@ -444,7 +447,13 @@ export function allowCurve(s, p, a) {
     const x = solveX(N, s, p, lim);
     return { N, M: Number.isFinite(x) ? sectionForces(x, s, p, lim).M : NaN };
   }), { N: Nmax, M: 0 }];
-  return { Ae, Nmin, Nmax, M0: points.find((pt) => pt.N === 0).M, points, model: "fiber" };
+  const at = (N) => {
+    if (!(N >= Nmin && N <= Nmax)) return null;
+    if (N === Nmin || N === Nmax) return 0;
+    const x = solveX(N, s, p, lim);
+    return Number.isFinite(x) ? sectionForces(x, s, p, lim).M : null;
+  };
+  return { Ae, Nmin, Nmax, M0: points.find((pt) => pt.N === 0).M, points, model: "fiber", at };
 }
 
 // ====================================================================== N–Mcr

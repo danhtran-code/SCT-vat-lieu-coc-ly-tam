@@ -181,8 +181,10 @@ export async function exportXlsx(r, info, lang = "vi") {
   mn.getRow(end).height=65;
   if(r.mn.demand){
     const d=r.mn.demand;
-    mn.addRow(tension[2].head);
-    mn.addRow([d.N,d.M,d.limit,...tension[2].rows[0].cells.slice(3)]);
+    const tb=tension.find(b=>b.t==="table");
+    mn.addRow(tb.head);
+    const cells=tb.rows[0].cells;
+    mn.addRow([d.N,d.M,d.limit,cells[3],cells[4],d.Mal,cells[6],d.Mas,cells[8]]);
     mn.getColumn(5).width=22;
   }
 

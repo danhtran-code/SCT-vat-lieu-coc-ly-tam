@@ -127,19 +127,19 @@ function reportBlocks({ r, L, tr, lang, title, subtitle, meta, groups, table, mo
     "The prestressed spun pile section (pretensioned, one ring of bonded PC bars; PRC piles add non-prestressed bars) is designed to TCVN 5574:2018: ULS per 8.1 and 9.2, SLS per 8.2 and 9.3, prestress and losses per 9.1. Uniaxial bending, short-term (S) and long-term (L) loading. Units: mm, MPa, kN, kN·m; positive N is compression, negative is tension. Actions include accidental eccentricity and second-order effects; stability and soil resistance are excluded.") });
 
   h2(1, "Vật liệu", "Materials");
-  li("Bê tông: R_{b}, R_{bt} (tính toán) và R_{b,n}, R_{bt,ser} (tiêu chuẩn) theo Bảng 7 và 6.1.2; R_{b} nhân hệ số điều kiện làm việc đã nhập. Tải dài hạn nhân thêm γ_{b1} = 0,9 (6.1.2.3).",
-    "Concrete: design R_{b}, R_{bt} and characteristic R_{b,n}, R_{bt,ser} per Table 7 and 6.1.2; R_{b} includes the entered service factor. Long-term loading applies γ_{b1} = 0.9 (6.1.2.3).");
-  li("Thép PC: R_{s,n}, R_{s} theo Bảng 12, 13 (thép JIS G 3137 lấy R_{s} = R_{s,n}/1,15), E_{s} = " + f(p.Es, 0) + " MPa. Thép thường CB300-V/CB400-V: R_{s} = R_{sc} theo Bảng 13, E_{s} = 200 000 MPa.",
+  li("Bê tông: R_{b}, R_{bt} (tính toán) và R_{b,n}, R_{bt,ser} (tiêu chuẩn) theo Bảng 7 và 6.1.2; R_{b} nhân hệ số điều kiện làm việc đã nhập. Tải dài hạn nhân thêm γ_{b1} = 0,9 (6.1.2.3). E_{b} = " + f(pre.Eb, 0) + " MPa " + (pre.EbUser ? "theo hồ sơ (thí nghiệm)." : "theo Bảng 10 (bê tông nặng, không có hệ số giảm khi dưỡng hộ nhiệt).") ,
+    "Concrete: design R_{b}, R_{bt} and characteristic R_{b,n}, R_{bt,ser} per Table 7 and 6.1.2; R_{b} includes the entered service factor. Long-term loading applies γ_{b1} = 0.9 (6.1.2.3). E_{b} = " + f(pre.Eb, 0) + " MPa " + (pre.EbUser ? "from project test data." : "per Table 10 (heavy concrete, no reduction for heat curing)."));
+  li("Thép PC: R_{s,n}, R_{s} theo Bảng 12, 13 (thép JIS G 3137 lấy R_{s} = R_{s,n}/1,15 và diện tích danh nghĩa Bảng 5 JIS G 3137; tab tính theo JIS A 5373 dùng π·Ø²/4, chênh ≤ 1 %), E_{s} = " + f(p.Es, 0) + " MPa. Thép thường CB300-V/CB400-V: R_{s} = R_{sc} theo Bảng 13, E_{s} = 200 000 MPa.",
     "PC steel: R_{s,n}, R_{s} per Tables 12, 13 (JIS G 3137 uses R_{s} = R_{s,n}/1.15), E_{s} = " + f(p.Es, 0) + " MPa. Passive CB300-V/CB400-V bars: R_{s} = R_{sc} per Table 13, E_{s} = 200 000 MPa.");
-  li("Biểu đồ trạng thái (6.1.4, 6.2.2): bê tông nén hai đoạn, ε_{b1,red} = 0,0015, ε_{b2} = " + f(r.u * 1000, 2) + "‰; thép PC ba đoạn, tỷ lệ đến 0,9R_{s}, đạt R_{s} tại R_{s}/E_{s} + 0,002, tối đa 1,1R_{s} tại ε_{s0} = 0,015; thép thường hai đoạn.",
-    "Stress–strain diagrams (6.1.4, 6.2.2): bilinear concrete in compression, ε_{b1,red} = 0.0015, ε_{b2} = " + f(r.u * 1000, 2) + "‰; trilinear PC steel, linear to 0.9R_{s}, R_{s} at R_{s}/E_{s} + 0.002, up to 1.1R_{s} at ε_{s0} = 0.015; bilinear passive bars.");
+  li("Biểu đồ trạng thái (6.1.4, 6.2.2): bê tông nén hai đoạn, ε_{b1,red} = 0,0015, ε_{b2} = " + f(r.u * 1000, 2) + "‰; thép PC ba đoạn (19), (20), tỷ lệ đến 0,9R_{s}, đạt R_{s} tại R_{s}/E_{s} + 0,002, tối đa 1,1R_{s}, biến dạng giới hạn 0,015; khi chịu nén thép PC đàn hồi đến R_{sc} = 400 MPa (ngắn hạn) hoặc 500 MPa (dài hạn) theo Bảng 13; thép thường hai đoạn, có nén ban đầu σ_{RC} (9.1).",
+    "Stress–strain diagrams (6.1.4, 6.2.2): bilinear concrete in compression, ε_{b1,red} = 0.0015, ε_{b2} = " + f(r.u * 1000, 2) + "‰; trilinear PC steel (19), (20), linear to 0.9R_{s}, R_{s} at R_{s}/E_{s} + 0.002, up to 1.1R_{s}, strain limit 0.015; PC steel in compression is elastic up to R_{sc} = 400 MPa (short term) or 500 MPa (long term) per Table 13; bilinear passive bars with initial compression σ_{RC} (9.1).");
 
   h2(2, "Ứng suất trước và hao tổn (9.1)", "Prestress and losses (9.1)");
   eqs("A_{red} = A − A_{p} − A_{s} + α·A_{p} + α_{s}·A_{s};   α = E_{s}/E_{b}",
     "P = σ_{sp}·A_{p} − σ_{RC}·A_{s};   σ_{sp} = σ_{sp,0} − Σ Δσ_{i},   Σ Δσ_{i} ≥ 100 MPa");
-  li(pre.loss ? "Hao tổn tính theo 9.1: chùng ứng suất (207), (209), nhiệt độ, biến dạng khuôn, tụt neo; sau truyền lực: co ngót và từ biến. Ứng suất nén khi truyền lực σ_{bp} kiểm tra theo 9.1.11."
+  li(pre.loss ? "Hao tổn tính theo 9.1: chùng ứng suất (207), (209), nhiệt độ, biến dạng khuôn, tụt neo; sau truyền lực: co ngót và từ biến. Ứng suất nén khi truyền lực σ_{bp} kiểm tra theo 9.1.11." + (pre.loss.RbP != null ? " Độ bền giai đoạn nén trước theo 9.2.3: N_{p} = (1,1σ_{sp(1)} − 330)·A_{p} (224) ≤ R_{b}(R_{bp})·A_{c} + min(R_{sc}; 330)·A_{s}." : "")
     : "σ_{sp} sau toàn bộ hao tổn do người thiết kế nhập theo hồ sơ (9.1); chưa kiểm tra truyền lực.",
-    pre.loss ? "Losses per 9.1: relaxation (207), (209), temperature, form deformation, anchorage slip; after transfer: shrinkage and creep. Transfer stress σ_{bp} is checked per 9.1.11."
+    pre.loss ? "Losses per 9.1: relaxation (207), (209), temperature, form deformation, anchorage slip; after transfer: shrinkage and creep. Transfer stress σ_{bp} is checked per 9.1.11." + (pre.loss.RbP != null ? " Transfer-stage strength per 9.2.3: N_{p} = (1.1σ_{sp(1)} − 330)·A_{p} (224) ≤ R_{b}(R_{bp})·A_{c} + min(R_{sc}; 330)·A_{s}." : "")
     : "Effective σ_{sp} after all losses is supplied from project data (9.1); transfer is not checked.");
   li("Hệ số độ chính xác căng γ_{sp} = 0,9 và 1,1 (9.2.1.6): mỗi kiểm tra lấy trường hợp bất lợi hơn.",
     "Tensioning accuracy factor γ_{sp} = 0.9 and 1.1 (9.2.1.6): each check uses the more unfavourable case.");
@@ -147,8 +147,8 @@ function reportBlocks({ r, L, tr, lang, title, subtitle, meta, groups, table, mo
   h2(3, "TTGH I · Mô hình biến dạng phi tuyến (8.1.2, 9.2.4)", "ULS · Nonlinear deformation model (8.1.2, 9.2.4)");
   B.push(model);
   eqs("N = Σ σ_{bi}·A_{bi} + Σ σ_{sj}·A_{sj};    M = Σ σ_{bi}·A_{bi}·y_{i} + Σ σ_{sj}·A_{sj}·y_{j}      (233)–(242)",
-    "ε_{b,max} ≤ ε_{b2};   ε_{sp} = σ_{sp}/E_{s} − ε(y_{j}) ≤ ε_{s0} = 0,015",
-    "N_{0} = R_{b}·A_{c} + R_{sc}·A_{s} − (1,1·σ_{sp} − 0,002·E_{s})·A_{p}",
+    "ε_{b,max} ≤ ε_{b2};   ε_{sp} = ε_{sp0}(γ_{sp}σ_{sp}) − ε(y_{j}) ≤ 0,015;   −R_{sc} ≤ σ_{sp} ≤ 1,1R_{s}",
+    "N_{0} = R_{b}·A_{c} + R_{sc}·A_{s} − σ_{p}(ε_{sp0} − 0,002)·A_{p}   (γ_{sp} = 1,1)",
     "N_{u,t} = R_{s}·A_{s,tot}   (52)");
   li("Đường I-S dùng R_{b}; đường I-L dùng 0,9R_{b} (γ_{b1}). Ứng với mỗi N, M_{u} là mô men lớn nhất mà tiết diện cân bằng với biến dạng giới hạn.",
     "Curve I-S uses R_{b}; curve I-L uses 0.9R_{b} (γ_{b1}). For each N, M_{u} is the largest moment in equilibrium at the limiting strains.");
@@ -171,13 +171,24 @@ function reportBlocks({ r, L, tr, lang, title, subtitle, meta, groups, table, mo
     "W curves are the (N, M) locus where a_{crc} equals the limit [a]; a curve stops when σ_{s} reaches its cap. Inclined cracks are not checked.");
 
   h2(6, "Khả năng chịu cắt (8.1.3)", "Shear resistance (8.1.3)");
+  const qsm = e.qs ?? e.ql;
   eqs("Q ≤ 0,3·φ_{n}·R_{b}·b·h_{0}   (88)",
-    "Q ≤ Q_{b,1} + Q_{sw,1}   (93);     Q_{b,1} = 0,5·φ_{n}·R_{bt}·b·h_{0}   (94);     Q_{sw,1} = q_{sw}·h_{0}   (95)",
-    "q_{sw} = R_{sw}·A_{sw}/s_{w} ≥ 0,25·R_{bt}·b   (96);     s_{w} ≤ R_{bt}·b·h_{0}^{2}/Q   (98)",
+    ...(qsm?.simple ? [
+      "Q ≤ Q_{b,1} + Q_{sw,1}   (93);     Q_{b,1} = 0,5·φ_{n}·R_{bt}·b·h_{0}   (94);     Q_{sw,1} = q_{sw}·h_{0}   (95)",
+    ] : [
+      "Q ≤ Q_{b} + Q_{sw}   (89);     Q_{b} = φ_{n}·1,5·R_{bt}·b·h_{0}^{2}/C,   0,5φ_{n}R_{bt}bh_{0} ≤ Q_{b} ≤ 2,5φ_{n}R_{bt}bh_{0}   (90)",
+      "Q_{sw} = 0,75·q_{sw}·C   (91);     q_{sw} = R_{sw}·A_{sw}/s_{w}   (92);     h_{0} ≤ C ≤ 2h_{0}",
+      "q_{sw} < 0,25R_{bt}b:   Q_{b} = 6·h_{0}^{2}·q_{sw}/C   (97)",
+    ]),
+    "q_{sw} ≥ 0,25·R_{bt}·b   (96);     s_{w} ≤ R_{bt}·b·h_{0}^{2}/Q   (98);     s_{w} ≤ min(0,5h_{0}; " + (p.B >= 70 ? 250 : 300) + " mm)   (10.3.4.3)",
     "φ_{n} = 1 + σ_{m}/R_{b} (σ_{m} ≤ 0,25R_{b});  1,25 (≤ 0,75R_{b});  5(1 − σ_{m}/R_{b}) (≤ R_{b});  1 − σ_{t}/(2R_{bt}) (σ_{t} ≤ R_{bt})   (8.1.3.3.2)");
-  li("σ_{m}, σ_{t} là ứng suất trung bình do N và γ_{sp}·P trên A_{red}. Đường N–Q dừng ở σ_{t} = R_{bt} vì 8.1.3.3.2 không cho tính khi σ_{t} > R_{bt}; đầu nén về 0 tại σ_{m} = R_{b}. Đường Q-L dùng 0,9R_{b}, 0,9R_{bt}. Áp dụng cho tiết diện cách gối ≥ 2,5h_{0}.",
-    "σ_{m}, σ_{t} are the mean stresses from N and γ_{sp}·P on A_{red}. The N–Q curve stops at σ_{t} = R_{bt} since 8.1.3.3.2 gives no capacity for σ_{t} > R_{bt}; the compression end is zero at σ_{m} = R_{b}. Curve Q-L uses 0.9R_{b}, 0.9R_{bt}. Valid at ≥ 2.5h_{0} from supports.");
-  li("TCVN 5574 không quy định tiết diện vành khăn. b, h_{0} lấy theo quy đổi của JP S-601-05: b = 0,8·b_{e}, h_{0} = j = 7/8·(D − t/2), b_{e} = (1,19 − 1,24·t/D)·π·t·(D − t)/D. Người thiết kế cần xác nhận giả thiết này và cấu tạo đai theo 10.3.",
+  li("σ_{m}, σ_{t} là ứng suất trung bình do N và γ_{sp}·P trên A_{red}. Đường N–Q dừng ở σ_{t} = R_{bt} vì 8.1.3.3.2 không cho tính khi σ_{t} > R_{bt}; đầu nén về 0 tại σ_{m} = R_{b}. Đường Q-L dùng 0,9R_{b}, 0,9R_{bt}. " +
+      (qsm?.simple ? "Điều kiện đơn giản (93) đúng cho tiết diện cách gối ≥ 2,5h_{0}; gần gối tiêu chuẩn cho tăng Q_{b,1} nên kết quả thiên về an toàn." : "Với mỗi N lấy C nguy hiểm nhất trong [h_{0}; 2h_{0}]. Đai chỉ được kể khi thỏa (98) và 10.3.4.3, nếu không lấy Q_{sw} = 0."),
+    "σ_{m}, σ_{t} are the mean stresses from N and γ_{sp}·P on A_{red}. The N–Q curve stops at σ_{t} = R_{bt} since 8.1.3.3.2 gives no capacity for σ_{t} > R_{bt}; the compression end is zero at σ_{m} = R_{b}. Curve Q-L uses 0.9R_{b}, 0.9R_{bt}. " +
+      (qsm?.simple ? "The simplified check (93) applies at ≥ 2.5h_{0} from supports; nearer, the standard allows a higher Q_{b,1}, so the result is conservative." : "For each N the most critical C in [h_{0}; 2h_{0}] is used. Links count only if (98) and 10.3.4.3 are met, otherwise Q_{sw} = 0."));
+  if (qsm?.auto?.mode === "2t") li("TCVN 5574 không quy định tiết diện vành khăn. b = 2t (bề rộng sườn thực), h_{0} = D/2 + D_{p}/π (đến trọng tâm nửa vòng thép chịu kéo). Người thiết kế cần xác nhận giả thiết này.",
+    "TCVN 5574 has no provision for annular sections. b = 2t (actual web width), h_{0} = D/2 + D_{p}/π (to the centroid of the tensile half ring). The designer must confirm this assumption.");
+  else   li("TCVN 5574 không quy định tiết diện vành khăn. b, h_{0} lấy theo quy đổi của JP S-601-05: b = 0,8·b_{e}, h_{0} = j = 7/8·(D − t/2), b_{e} = (1,19 − 1,24·t/D)·π·t·(D − t)/D. Người thiết kế cần xác nhận giả thiết này và cấu tạo đai theo 10.3.",
     "TCVN 5574 has no provision for annular sections. b, h_{0} follow the JP S-601-05 conversion: b = 0.8·b_{e}, h_{0} = j = 7/8·(D − t/2), b_{e} = (1.19 − 1.24·t/D)·π·t·(D − t)/D. The designer must confirm this assumption and link detailing per 10.3.");
 
   if (qj) {
@@ -199,9 +210,13 @@ function reportBlocks({ r, L, tr, lang, title, subtitle, meta, groups, table, mo
   B.push({ t: "fig", fig: sec, caption: figCap(L.figSec.replace(/^(Hình|Figure) 1\. /, "")), width: 95 });
   B.push(tabTitle(tr("Cấu tạo và vật liệu cọc", "Pile geometry and materials")));
   B.push(table([0, 1]));
-  const preRows = summary.preRows.map(([label, unit, value]) => ({ cells: [label, unit, value] }));
+  // Kiểm tra giai đoạn truyền lực (9.1.11, 9.2.3) là kiểm tra có đánh giá như cẩu lắp: hiện giới hạn và kết quả.
+  const hasLim = summary.preRows.some((x) => x[3] !== "—" && x[3] != null && x[3] !== "");
+  const preRows = summary.preRows.map(([label, unit, value, lim, res]) => ({ cells: hasLim ? [label, unit, value, lim, res] : [label, unit, value] }));
   B.push(tabTitle(tr("Ứng suất trước và hao tổn", "Prestress and losses")));
-  B.push({ t: "table", head: [tr("Đại lượng", "Quantity"), tr("Đơn vị", "Unit"), tr("Giá trị", "Value")], cols: [70, 30, 40], align: ["l", "c", "r"], rows: preRows, small: true });
+  B.push(hasLim
+    ? { t: "table", head: [tr("Đại lượng", "Quantity"), tr("Đơn vị", "Unit"), tr("Giá trị", "Value"), tr("Giới hạn", "Limit"), tr("Kết quả", "Result")], cols: [60, 22, 32, 32, 30], align: ["l", "c", "r", "r", "c"], rows: preRows, small: true }
+    : { t: "table", head: [tr("Đại lượng", "Quantity"), tr("Đơn vị", "Unit"), tr("Giá trị", "Value")], cols: [70, 30, 40], align: ["l", "c", "r"], rows: preRows, small: true });
   const shearRows = [
     [tr("Bề rộng quy đổi", "Equivalent width"), "b", "mm", e.qs?.b ?? p.bw],
     [tr("Chiều cao làm việc quy đổi", "Equivalent effective depth"), "h_{0}", "mm", e.qs?.h ?? p.hwork],

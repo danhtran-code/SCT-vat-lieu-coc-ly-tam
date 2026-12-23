@@ -208,6 +208,11 @@ for (const cls of CLASSES) for (const Do of DIAMETERS) {
   if (!(hi.checks.sce.ok && hi.checks.sce.high) || lo.checks.sce.ok || lo.checks.sce.high) { fail++; console.log("SAI  σce ±5 %", hi.checks.sce, lo.checks.sce); }
   const b600 = calculate({ Do: 600, cls: "B" });
   if (!(b600.coverMin === 35 && b600.cover < 35 && b600.cover > 34)) { fail++; console.log("SAI  lớp bảo vệ", b600.cover); }
+  // T1-6.3: điểm N–M nhập tay so thêm với đường cho phép dài hạn và ngắn hạn
+  const dm = calculate({ Do: 400, cls: "A", r5N: 0, r5M: 30 }).mn.demand, base0 = calculate({ Do: 400, cls: "A" });
+  if (!(Math.abs(dm.Mal - base0.allow.long.M0) < 1e-6 && Math.abs(dm.Mas - base0.allow.short.M0) < 1e-6)) { fail++; console.log("SAI  Mal/Mas tại N", dm); }
+  const dp = calculate({ Do: 1100, cls: "A", kind: "PRC", ns: 8, ds: 16, r5N: 0, r5M: 30 });
+  if (!(Math.abs(dp.mn.demand.Mal - dp.allow.long.M0) < 0.01 * dp.allow.long.M0)) { fail++; console.log("SAI  Mal PRC", dp.mn.demand.Mal, dp.allow.long.M0); }
   const k = calculate({ Do: 400, cls: "A", kRa: 0.8 });
   if (Math.abs(k.Ral - 0.8 * phc.Ral) > 1e-9 || Math.abs(k.Ras - 2 * k.Ral) > 1e-9) { fail++; console.log("SAI  kRa", k.Ral, phc.Ral); }
 }

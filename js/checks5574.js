@@ -1,10 +1,19 @@
 // MPa, mm, kN, kNm. One concentric pretensioned group in heavy concrete.
 import {loadRows,loadDefaults} from "./loads.js";
 const modulus={40:36000,45:37000,50:38000,55:39000,60:39500,70:41000,80:42000,90:42500,100:43000};
+// Bảng 7, bê tông nặng: Rb theo cấp B, để nội suy Rb ứng với cường độ khi truyền lực Rbp (9.2.3.2).
+const RB7=[[15,8.5],[20,11.5],[25,14.5],[30,17],[35,19.5],[40,22],[45,25],[50,27.5],[55,30],[60,33],[70,37],[80,41],[90,44],[100,47.5]];
+export function rbAt(B){
+  if(!(B>=15&&B<=100))return null;
+  const i=RB7.findIndex(([b])=>b>=B);
+  if(RB7[i][0]===B)return RB7[i][1];
+  const [b0,r0]=RB7[i-1],[b1,r1]=RB7[i];
+  return r0+(r1-r0)*(B-b0)/(b1-b0);
+}
 export const checkDefaults={
-  Rbp:null,transfer:0.7,jack:null,relax:null,temp:null,bed:null,slip:null,spanPC:null,creep:null,heat:0,rcLoss:null,
+  Rbp:null,transfer:0.7,EbUser:null,jack:null,relax:null,temp:null,bed:null,slip:null,spanPC:null,creep:null,heat:0,rcLoss:null,
   ...loadDefaults,wS:null,wD:null,bond:0.5,
-  bw:null,hwork:null,sw:null,Asw:null,Rsw:null,fcQ:null,mqd:null,qjBasis:"vn"
+  bw:null,hwork:null,sw:null,Asw:null,Rsw:null,fcQ:null,mqd:null,qjBasis:"vn",shearMethod:"general",shearSec:"JP"
 };
 const valid=x=>Number.isFinite(x)&&x>=0;
 const requireData=(ok,msg)=>{if(!ok)throw Error(msg)};
@@ -13,7 +22,9 @@ export function prestress(g,args){
   const p=g.p,{Es,B,jack,relax,temp,bed,slip,spanPC,creep,heat,rcLoss}=p;
   const Ap=args.n*(args.pcArea??Math.PI*args.d**2/4);
   const As=args.ns?args.ns*Math.PI*args.ds**2/4:0;
-  const A=Math.PI*g.t*(g.Do-g.t),Eb=modulus[B],alpha=Es/Eb;
+  // Eb theo Bảng 10; cho phép nhập Eb thí nghiệm theo hồ sơ (ví dụ bê tông chưng áp).
+  requireData(p.EbUser==null||(p.EbUser>=10000&&p.EbUser<=60000),'Kiểm tra Eb theo hồ sơ (10 000 – 60 000 MPa).');
+  const A=Math.PI*g.t*(g.Do-g.t),Eb=p.EbUser??modulus[B],alpha=Es/Eb;
   const Ared=A-Ap-As+alpha*Ap+200000/Eb*As;
   let sp=p.sp,rc=As?(rcLoss??0):0,loss=null;
   requireData(jack!=null||valid(rc),'Kiểm tra ứng suất nén ban đầu trong thép thường.');
@@ -36,45 +47,74 @@ export function prestress(g,args){
     const total=Math.max(100,l1+shrink+flow);
     sp=jack-total;
     rc=As?shrink+flow:0;
-    loss={first,l1,bp,shrink,flow,total};
+    // 9.2.3: giai đoạn nén trước, lực trong thép theo (224) với hao tổn thứ nhất và γsp = 1,1.
+    // Truyền lực đúng tâm, toàn bộ thép PC ở vùng nén: Np = (σ'sp − 330)·Ap ≤ Rb(Rbp)·Ac + min(Rsc; 330)·As.
+    const RbP=p.Rbp==null?null:rbAt(p.Rbp);
+    const Np=(1.1*(jack-l1)-330)*Ap/1000;
+    const Nup=RbP==null?null:(RbP*(A-Ap-As)+Math.min(330,p.grade===300?260:p.grade===345?300:350)*As)/1000;
+    loss={first,l1,bp,shrink,flow,total,Np,Nup,RbP};
   }
   const P=sp*Ap-rc*As;
   requireData(sp>0&&P>0&&Number.isFinite(P),'Kiểm tra ứng suất hữu hiệu và lực nén trước.');
-  return {sp,P,rc,Ared,Eb,loss,missingRC:!!As&&!loss&&rcLoss==null};
+  return {sp,P,rc,Ared,Eb,EbUser:p.EbUser!=null,loss,missingRC:!!As&&!loss&&rcLoss==null};
 }
 
 export function phiN(x){
   return x<0||x>1?null:x<=.25?1+x:x<=.75?1.25:5*(1-x);
 }
-// Tiết diện chữ nhật quy đổi của vành khăn khi tính cắt, theo JP S-601-05 mục (4)(d),(e):
-// Qu = 0.80·be·j·{…}, be = α·A/D, α = 1.19 − 1.24·t/D, A = π·t·(D − t), d = D − t/2, j = 7/8·d.
-// Giữ cả hệ số 0.80 và cánh tay đòn j: b = 0.80·be, h0 = j.
-export function shearSection(Do,t){
+// Tiết diện chữ nhật quy đổi của vành khăn khi tính cắt.
+// "JP" (mặc định) theo JP S-601-05 mục (4)(d),(e): Qu = 0.80·be·j·{…}, be = α·A/D, α = 1.19 − 1.24·t/D,
+//   A = π·t·(D − t), d = D − t/2, j = 7/8·d. Giữ cả hệ số 0.80 và cánh tay đòn j: b = 0.80·be, h0 = j.
+// "2t": bề rộng sườn thực của vành khăn b = 2t; h0 từ mép nén đến trọng tâm nửa vòng thép chịu kéo,
+//   h0 = D/2 + Dp/π. Cả hai là giả thiết vì TCVN 5574 không quy định tiết diện vành khăn.
+export function shearSection(Do,t,mode="JP",Dp=Do-t){
   const A=Math.PI*t*(Do-t), alpha=1.19-1.24*t/Do, be=alpha*A/Do, d=Do-t/2, j=7/8*d;
-  return {A,alpha,be,d,j,b:.8*be,h:j};
+  return mode==="2t"?{A,alpha,be,d,j,b:2*t,h:Do/2+Dp/Math.PI,mode}:{A,alpha,be,d,j,b:.8*be,h:j,mode:"JP"};
 }
-// 8.1.3.2, 8.1.3.3, simplified check (93) away from supports.
-// Ô b, h0 để trống thì lấy theo shearSection (JP S-601-05); người dùng có thể nhập đè.
+// 8.1.3. Mặc định theo tiết diện nghiêng (89)–(92), (96), (97), (98): Q ≤ Qb + Qsw với chiều dài hình chiếu
+// C nguy hiểm nhất trong [h0; 2h0], Qb = φn·1,5·Rbt·b·h0²/C trong [0,5; 2,5]·φn·Rbt·b·h0, Qsw = 0,75·qsw·C.
+// Tùy chọn "simple": điều kiện đơn giản (93)–(95). Cả hai bị chặn bởi dải nghiêng (88).
+// Đai chỉ được kể khi bước đai thỏa 10.3.4.3: sw ≤ 0,5h0 và ≤ 300 mm (250 mm với B70–B100).
+// Ô b, h0 để trống thì lấy theo shearSection; người dùng có thể nhập đè.
 function shear(g,model,factor){
-  const {Asw,Rsw,sw,gammaB}=g.p;
-  const auto=shearSection(g.Do,g.t);
+  const {Asw,Rsw,sw,gammaB,B}=g.p;
+  const simple=g.p.shearMethod==="simple";
+  const auto=shearSection(g.Do,g.t,g.p.shearSec,g.Dp);
   const b=g.p.bw??auto.b, h=g.p.hwork??auto.h;
-  const src={b:g.p.bw==null?"JP":"user",h:g.p.hwork==null?"JP":"user"};
+  const src={b:g.p.bw==null?auto.mode:"user",h:g.p.hwork==null?auto.mode:"user"};
   requireData(b>0&&b<=g.Do&&h>0&&h<g.Do,'Kiểm tra b và h₀ quy đổi cho lực cắt.');
   const R=g.p.Rb*factor,T=g.materials.mix.Rbt*gammaB*factor;
-  const q=Asw>0&&Rsw>0&&sw>0?Asw*Rsw/sw:0;
+  const given=Asw>0&&Rsw>0&&sw>0;
+  const swMax=Math.min(.5*h,B>=70?250:300), detailOk=!given||sw<=swMax+1e-9;
+  const q=given&&detailOk?Asw*Rsw/sw:0;
   const use=q>=.25*T*b;
+  const Cs=Array.from({length:41},(_,i)=>h*(1+i/40));
   const at=N=>{
     const values=[.9,1.1].map(k=>{
       // 8.1.3.3.2: use net stress, with compression positive.
       const sigma=(1000*N+k*g.pre.P)/g.pre.Ared;
       const phi=sigma>=0?phiN(sigma/R):sigma>=-T-1e-10?1+sigma/(2*T):null;
       if(phi==null)return null;
-      const strip=.3*phi*R*b*h/1000,concrete=.5*phi*T*b*h/1000;
-      const steel=use?q*h/1000:0;
-      const spacing=use?T*b*h*h/sw/1000:0;
-      const capacity=Math.min(strip,Math.max(concrete,Math.min(concrete+steel,spacing)));
-      return {N,capacity,strip,concrete,steel,spacing,phi,k};
+      const strip=.3*phi*R*b*h/1000;
+      // (98): Q ≤ Rbt·b·h0²/sw, nếu không thì bỏ đai.
+      const spacing=q>0?T*b*h*h/sw/1000:0;
+      let best;
+      if(simple){
+        const concrete=.5*phi*T*b*h/1000, steel=use?q*h/1000:0;
+        best={concrete,steel,C:null,capacity:Math.max(concrete,Math.min(concrete+steel,spacing))};
+      }else{
+        const lim=v=>Math.min(2.5*phi*T*b*h,Math.max(.5*phi*T*b*h,v));
+        const opt=q>0?Math.sqrt((use?1.5*phi*T*b:6*q)/(.75*q))*h:2*h;
+        for(const C of [...Cs,Math.min(2*h,Math.max(h,opt))]){
+          const plain=lim(1.5*phi*T*b*h*h/C)/1000;
+          // (96) thỏa: Qb theo (90); không thỏa: cho phép Qb theo (97) kèm Qsw.
+          const Qb=q>0?(use?plain:lim(6*h*h*q/C)/1000):plain, Qsw=q>0?.75*q*C/1000:0;
+          const withSteel=q>0?Math.min(Qb+Qsw,spacing):0;
+          const v=withSteel>plain?{concrete:Qb,steel:Qsw,capacity:withSteel}:{concrete:plain,steel:0,capacity:plain};
+          if(!best||v.capacity<best.capacity)best={...v,C};
+        }
+      }
+      return {N,...best,capacity:Math.min(strip,best.capacity),strip,spacing,phi,k};
     });
     if(values.includes(null))return null;
     return values.sort((a,b)=>a.capacity-b.capacity)[0];
@@ -86,7 +126,7 @@ function shear(g,model,factor){
     ...Array.from({length:101},(_,i)=>at(max*(i/100)))].filter(Boolean);
   // 8.1.3.3.2 chỉ cho φn tới σt = Rbt: đóng đường cong bằng đoạn thẳng đứng xuống Q = 0 tại giới hạn này.
   if(points.length)points.unshift({...points[0],capacity:0,strip:0,concrete:0,steel:0,spacing:0,phi:0,closing:true});
-  return {at,points,q,use,b,h,src,auto};
+  return {at,points,q,use,b,h,src,auto,simple,swMax,detailOk,given};
 }
 
 // Đường cong Qu theo JP S-601-05 (4.5), giống macro Get_NQ_PRC của file MNQ-PRC (Japan Pile):
