@@ -89,6 +89,9 @@ export function mnFigure(r, lang = "vi") {
   const X = (v) => L + ((v - x0) / (x1 - x0)) * (R - L);
   const Y = (v) => B - ((v - y0) / (y1 - y0)) * (B - T);
   const ink = "#1b2733", grid = "#dde3e9";
+  const en = lang === "en", hover = [];
+  const hv = (q, title, color, point) => Number.isFinite(q.M) && hover.push([+X(q.N).toFixed(2), +Y(q.M).toFixed(2), title,
+    "N = " + fmt(q.N, 1) + " kN · M = " + fmt(q.M, 2) + " kNm", color, point ? 1 : undefined]);
 
   for (let v = x0; v <= x1 + 1e-9; v += xs) {
     items.push({ t: "line", x1: X(v), y1: T, x2: X(v), y2: B, w: 0.12, stroke: grid });
@@ -105,6 +108,7 @@ export function mnFigure(r, lang = "vi") {
   const xy = pts.map((p) => [X(p.N), Y(p.M)]);
   const curve = xy;
   items.push({ t: "poly", pts: curve, w: 0.6, stroke: "#1f5f9e" });
+  for (const q of pts) hv(q, en ? "Ultimate Mu" : "Cực hạn Mu", "#1f5f9e");
   if (r.mn.originalMin != null) {
     const x=X(r.mn.originalMin);
     items.push({t:"line",x1:x,x2:x,y1:T+5,y2:B,w:.3,stroke:"#ad6213",dash:[1,1]});
@@ -114,6 +118,7 @@ export function mnFigure(r, lang = "vi") {
   const cr = r.mn.crack;
   if (cr) {
     items.push({ t: "poly", pts: cr.points.map((q) => [X(q.N), Y(q.M)]), w: 0.4, stroke: "#c0392b", dash: [1.5, 1] });
+    for (const q of cr.points) hv(q, en ? "Cracking Mcr(N)" : "Nứt Mcr(N)", "#c0392b");
     items.push({ t: "circle", cx: X(0), cy: Y(r.Mcr), r: 0.9, fill: "#c0392b" });
     items.push({ t: "text", x: X(0) + 2, y: Y(r.Mcr) + 4, s: `Mcr = ${fmt(r.Mcr, 1)} kNm`, size: 6.5, color: "#c0392b" });
     const e = cr.end;
@@ -123,6 +128,7 @@ export function mnFigure(r, lang = "vi") {
   allow.forEach(([k, color, name, sym], i) => {
     const a = r.allow[k];
     items.push({ t: "poly", pts: a.points.map((q) => [X(q.N), Y(q.M)]), w: 0.45, stroke: color, dash: k === "long" ? [2.4, 0.9] : [0.9, 0.7] });
+    for (const q of a.points) hv(q, name + " " + sym, color);
     const ly = T + 5 + i * 4.5;
     const lx = R - 66;
     items.push({ t: "line", x1: lx, y1: ly - 1, x2: lx + 7, y2: ly - 1, w: 0.45, stroke: color, dash: k === "long" ? [2.4, 0.9] : [0.9, 0.7] });
@@ -134,6 +140,7 @@ export function mnFigure(r, lang = "vi") {
     items.push({ t: "line", x1: L, y1: y, x2: x, y2: y, w: 0.3, stroke, dash: [1, 1] });
     items.push({ t: "line", x1: x, y1: B, x2: x, y2: y, w: 0.3, stroke, dash: [1, 1] });
     items.push({ t: "circle", cx: x, cy: y, r: 1.5, fill: stroke });
+    hv(demand, en ? "Design point" : "Nội lực", stroke, true);
     items.push({ t: "text", x: R, y: B + 14, anchor: "end", size: 7, color: stroke,
       s: (lang === "en" ? "Design point" : "Nội lực") + " (N, M) = (" + fmt(demand.N) + " kN, " + fmt(demand.M) + " kNm)" });
   } else {
@@ -150,7 +157,7 @@ export function mnFigure(r, lang = "vi") {
   items.push({ t: "text", x: (L + R) / 2, y: T - 3, s: tt, size: 8.5, anchor: "middle", b: true });
   if (!demand) items.push({ t: "text", x: L + 2, y: B - 2, s: lang === "en" ? "(Tension)" : "(Kéo)", size: 6.5, color: "#4a5866" });
   if (!demand) items.push({ t: "text", x: R - 2, y: B - 2, s: lang === "en" ? "(Compression)" : "(Nén)", size: 6.5, anchor: "end", color: "#4a5866" });
-  return { w: W, h: H, items };
+  return { w: W, h: H, items, hover };
 }
 
 // ---------------------------------------------------------------- SVG
@@ -182,7 +189,10 @@ export function figureToSvg(fig, cls = "") {
       }
     }
   }
-  return `<svg class="${cls}" viewBox="0 0 ${fig.w} ${fig.h}" xmlns="http://www.w3.org/2000/svg" font-family="Open Sans, sans-serif">${parts.join("")}</svg>`;
+  // Dữ liệu rê chuột (web): [x, y, tiêu đề, giá trị, màu, là điểm nội lực]; app.js hiện tooltip.
+  const hv = fig.hover?.length ? ` data-hover="${esc(JSON.stringify(fig.hover)).replace(/"/g, "&quot;")}"` : "";
+  if (hv) parts.push(`<circle class="hv-dot" r="1.6" cx="-10" cy="-10" fill="none" stroke-width="0.5"/>`);
+  return `<svg class="${cls}"${hv} viewBox="0 0 ${fig.w} ${fig.h}" xmlns="http://www.w3.org/2000/svg" font-family="Open Sans, sans-serif">${parts.join("")}</svg>`;
 }
 
 // ---------------------------------------------------------------- jsPDF
@@ -254,54 +264,59 @@ export function figureToPdf(doc, fig, ox, oy, scale = 1, fonts = {}) {
 }
 
 // Same axes in the individual plots and the comparison plot.
+// N on the horizontal axis (tension left, compression right), M or Q on the vertical axis.
 export function interaction(series){
-  const items=[],w=170,h=104;
+  const items=[],hover=[],w=170,h=104;
+  const L=22,R=158,T=14,B=85;
   const loads=series.flatMap(s=>s.demands || []);
   const all=series.flatMap(s=>s.points).concat(loads);
   const shear=series[0].id.startsWith("Q");
-  const xval=p=>shear?p.capacity:p.M;
-  const maxX=niceStep(Math.max(1,...all.map(xval))*1.04,5);
+  const val=p=>shear?p.capacity:p.M;
+  const unit=shear?"kN":"kN·m",sym=shear?"Q":"M";
+  const vs=niceStep(Math.max(1,...all.map(val))*1.04,5);
+  const nv=Math.ceil(Math.max(1,...all.map(val))*1.04/vs);
   const low=Math.min(0,...all.map(p=>p.N)), high=Math.max(0,...all.map(p=>p.N));
-  const maxY=niceStep(Math.max(1,high-low)*1.04,6);
-  const nx=Math.ceil(Math.max(1,...all.map(xval))/maxX);
-  const bottom=Math.floor(low/maxY), ny=Math.ceil(high/maxY)-bottom;
-  const X=p=>22+136*xval(p)/(nx*maxX),Y=p=>85-71*(p.N/maxY-bottom)/ny;
+  const ns=niceStep(Math.max(1,high-low)*1.04,7);
+  const left=Math.floor(low/ns), nn=Math.ceil(high/ns)-left;
+  const X=p=>L+(R-L)*(p.N/ns-left)/nn,Y=p=>B-(B-T)*val(p)/(nv*vs);
   const label=(x,y,s,anchor="middle",color="#263f55")=>items.push({t:"text",x,y,s,anchor,color,size:7});
-  for(let i=0;i<=nx;i++){
-    const x=22+136*i/nx;
-    items.push({t:"line",x1:x,x2:x,y1:14,y2:85,stroke:"#d3dde4",w:.18});
-    label(x,90,fmt(i*maxX,Number(maxX<1)));
+  for(let i=0;i<=nn;i++){
+    const x=L+(R-L)*i/nn, tick=i+left;
+    items.push({t:"line",x1:x,x2:x,y1:T,y2:B,stroke:tick?"#d3dde4":"#344960",w:tick?.18:.4});
+    label(x,90,fmt(tick*ns,Number(ns<1)));
   }
-  for(let i=0;i<=ny;i++){
-    const y=85-71*i/ny;
-    const tick=i+bottom;
-    items.push({t:"line",x1:22,x2:158,y1:y,y2:y,stroke:tick?"#d3dde4":"#344960",w:tick ? .18 : .4});
-    label(20,y+1,fmt(tick*maxY,Number(maxY<1)),"end");
+  for(let i=0;i<=nv;i++){
+    const y=B-(B-T)*i/nv;
+    items.push({t:"line",x1:L,x2:R,y1:y,y2:y,stroke:i?"#d3dde4":"#344960",w:i?.18:.4});
+    label(L-2,y+1,fmt(i*vs,Number(vs<1)),"end");
   }
-  label(12,10,"N (kN)");
-  if(low<0)label(22,98,series[0].signLabel || "N < 0 kéo   /   N > 0 nén","start","#724321");
-  label(158,98,shear?"Q (kN)":"M (kN·m)","end");
+  label(L-2,T-4,sym+" ("+unit+")","end");
+  label(R,97,"N (kN)","end");
+  if(low<0)label(L,97,series[0].signLabel || "N < 0 kéo   /   N > 0 nén","start","#724321");
   const tags=[];
-  series.forEach(({id,color,points,demands=[]},i)=>{
+  const fN=v=>fmt(v,Math.abs(v)<10?2:1), fV=v=>fmt(v,Math.abs(v)<10?2:1);
+  series.forEach(({id,label:name,color,points,demands=[]},i)=>{
     label(36+i*32,9,id,"middle",color);
     items.push({t:"poly",pts:points.map(p=>[X(p),Y(p)]),stroke:color,w:.65,
-      dash:i&&id==="II-L"?[1.5,1.5]:id==="Q-JIS"?[2.5,1.2]:undefined});
+      dash:id==="Q-JIS"?[2.5,1.2]:undefined});
+    for(const p of points)if(!p.closing&&Number.isFinite(val(p)))
+      hover.push([+X(p).toFixed(2),+Y(p).toFixed(2),id+(name?" · "+name:""),"N = "+fN(p.N)+" kN · "+sym+" = "+fV(val(p))+" "+unit,color]);
     for(const demand of demands){
       const ink=series.length===1?"#b73028":color;
-      items.push({t:"circle",cx:X(demand),cy:Y(demand),r:1.25,fill:ink});
       const x=X(demand),y=Y(demand);
-      const code=series.length>1 && id.startsWith("II-") ? demand.code+id.slice(-1) : demand.code;
+      items.push({t:"circle",cx:x,cy:y,r:1.25,fill:ink});
+      hover.push([+x.toFixed(2),+y.toFixed(2),demand.code,"N = "+fN(demand.N)+" kN · "+sym+" = "+fV(val(demand))+" "+unit,ink,1]);
       const offsets=[-2,3,-6,7,-10,11];
       for(const dy of offsets){
         const tx=x+(x>140?-2:2),ty=y+dy;
         const center=tx+(x>140?-5:5);
-        if(ty<14||ty>86||tags.some(t=>Math.abs(t.x-center)<11&&Math.abs(t.y-ty)<3.5))continue;
+        if(ty<T||ty>B+1||tags.some(t=>Math.abs(t.x-center)<11&&Math.abs(t.y-ty)<3.5))continue;
         if(Math.abs(dy)>4)items.push({t:"line",x1:x,x2:tx,y1:y,y2:ty-1,stroke:ink,w:.12});
-        label(tx,ty,code,x>140?"end":"start",ink);
+        label(tx,ty,demand.code,x>140?"end":"start",ink);
         tags.push({x:center,y:ty});
         break;
       }
     }
   });
-  return {items,w,h};
+  return {items,w,h,hover};
 }

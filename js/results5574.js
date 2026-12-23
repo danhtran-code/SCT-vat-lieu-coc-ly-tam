@@ -8,12 +8,13 @@ export function results(r,tr){
   const add=(id,label,points,color,demands=[])=>series.push({id,label,points,color,demands,signLabel:tr("N < 0 kéo   /   N > 0 nén","N < 0 tension   /   N > 0 compression")});
   const ultimate=id=>e.strength.filter(c=>c.id===id);
   const service=total=>e.serviceCases.filter(c=>total?c.total:c.sustained)
-    .map(c=>({code:c.code,N:total?c.NS:c.ND,M:total?c.MS:c.MD}));
+    .map(c=>({code:c.code+(total?" S":" L"),N:total?c.NS:c.ND,M:total?c.MS:c.MD}));
   add("I-S","TTGH I · "+short,r.mn.points,"#075586",ultimate("IS"));
   add("I-L","TTGH I · "+long,r.longPoints,"#b45119",ultimate("IL"));
   if(e.cr){
-    add("II-S",tr("Hình thành nứt · ","Cracking · ")+short,e.cr,"#188063",service(true));
-    add("II-L",tr("Hình thành nứt · ","Cracking · ")+long,e.cr,"#754493",service(false));
+    // 6.1.4.6: hình thành vết nứt dùng đặc trưng ngắn hạn của bê tông, nên Mcrc không phụ thuộc thời hạn tải.
+    // Một đường II; điểm S là nội lực toàn phần, điểm L là nội lực dài hạn.
+    add("II",tr("Hình thành nứt (S và L)","Cracking (S and L)"),e.cr,"#188063",[...service(true),...service(false)]);
   }
   const combinationRows=[];
   const pass=tr("Đạt","Pass"),fail=tr("Vượt","Exceeds"),missing=tr("Chưa đủ dữ liệu","Incomplete");
@@ -167,18 +168,13 @@ export function results(r,tr){
     {t:"pagebreak"},{t:"h1",s:tr("Giả thiết và giới hạn","Assumptions and scope")},...notes.map(s=>({t:"note",s}))];
   const charts=[];
   const plot=group=>charts.push({t:"fig",fig:interaction(group),width:155,
-    caption:group.length>2?tr("N–M · I sức kháng, II hình thành nứt · S ngắn hạn, L dài hạn (hai đường II trùng nhau)",
-      "N–M · I strength, II cracking · S short term, L long term (II curves coincide)")
+    caption:group.length>2?tr("N–M · I sức kháng, II hình thành nứt · S ngắn hạn, L dài hạn",
+      "N–M · I strength, II cracking · S short term, L long term")
       :group.map(s=>s.id+" · "+s.label).join(" / ")});
   for(const q of [false,true]){
     const group=series.filter(s=>s.id.startsWith("Q")===q&&!s.id.startsWith("W"));
     if(!group.length)continue;
     plot(group);
-    const tension=group.map(s=>({...s,points:s.points.filter(p=>p.N<=0),demands:s.demands.filter(p=>p.N<0)})).filter(s=>s.points.length>1);
-    if(tension.length){
-      plot(tension);
-      charts.at(-1).caption=tr("Miền kéo · ","Tension · ")+(q?"N–Q":"N–M")+" · "+tension.map(s=>s.id).join(" / ");
-    }
     for(const s of group)plot([s]);
   }
   for(const s of series.filter(s=>s.id.startsWith("W")))plot([s]);

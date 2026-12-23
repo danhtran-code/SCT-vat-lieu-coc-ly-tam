@@ -371,7 +371,7 @@ function render() {
   }
   const jpp = r.std.src === "jpp";
   const tension=r5Tension(r,lang);
-  $("#load-output").innerHTML=reportToHtml(tension.slice(0,-1));
+  $("#load-output").innerHTML=reportToHtml(tension);
   $("#kpis").innerHTML = [
     card("R_{as}", "Nén dọc trục ngắn hạn", r.Ras, "kN"),
     card("R_{al}", "Nén dọc trục dài hạn", r.Ral, "kN"),
@@ -397,7 +397,7 @@ function render() {
     : "") +
     (ch.sce?.high ? `<p class="warn">σ<sub>ce</sub> = ${fmt(r.sce, 2)} MPa cao hơn giá trị cấp tải ${fmt(r.std.sce, 0)} MPa là ${fmt(ch.sce.ratio * 100, 1)}%, vượt sai số ±5% của TCVN 7888:2014 mục 6.5. Về khả năng chịu lực, kết quả thiên về an toàn nên không đánh Không đạt. Về dung sai sản phẩm theo mục 6.5, cọc không đạt cấp tải danh nghĩa: kiểm tra lại cấp tải hoặc cấu tạo thép, và kiểm tra ứng suất nén bê tông khi truyền lực.</p>` : "") +
     (r.cover < r.coverMin ? `<p class="warn">Lớp bê tông bảo vệ thép ứng lực trước ${fmt(r.cover, 1)} mm &lt; ${r.coverMin} mm theo TCVN 7888:2014 mục 6.3.3 (min của (Do − Dp)/2 và (Dp − Di)/2, trừ Ø/2).</p>` : "");
-  $("#detail").innerHTML = reportToHtml(tension.slice(-1)) + `<h3 class="sec">Bảng tính chi tiết</h3>${warn}${reportToHtml([detail])}`;
+  $("#detail").innerHTML = `<h3 class="sec">Bảng tính chi tiết</h3>${warn}${reportToHtml([detail])}`;
 }
 
 function setExportEnabled(on) {
@@ -536,6 +536,40 @@ $("#btn-xlsx").addEventListener("click", async () => {
   } finally {
     btn.disabled = !last; btn.textContent = "Xuất Excel";
   }
+});
+
+// Rê chuột lên biểu đồ: hiện giá trị của điểm gần nhất (dữ liệu data-hover do figureToSvg ghi).
+const tip = document.createElement("div");
+tip.className = "chart-tip";
+tip.hidden = true;
+document.body.append(tip);
+let activeSvg = null;
+function hideTip(svg) {
+  tip.hidden = true;
+  svg?.querySelector(".hv-dot")?.setAttribute("cx", -10);
+}
+document.addEventListener("pointermove", (ev) => {
+  const svg = ev.target.closest?.("svg[data-hover]");
+  if (svg !== activeSvg) { if (activeSvg) hideTip(activeSvg); activeSvg = svg; }
+  if (!svg) return;
+  const data = svg._hover ??= JSON.parse(svg.dataset.hover);
+  const m = svg.getScreenCTM();
+  if (!m) return;
+  const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
+  let best = null, dist = Infinity;
+  for (const h of data) {
+    // Ưu tiên điểm nội lực khi gần như trùng với điểm trên đường.
+    const d = Math.hypot(h[0] - p.x, h[1] - p.y) - (h[5] ? 1 : 0);
+    if (d < dist) { dist = d; best = h; }
+  }
+  if (!best || dist > 6) return hideTip(svg);
+  const dot = svg.querySelector(".hv-dot");
+  dot.setAttribute("cx", best[0]); dot.setAttribute("cy", best[1]); dot.setAttribute("stroke", best[4]);
+  tip.innerHTML = `<b style="color:${best[4]}">${best[2]}</b><br>${best[3]}`;
+  tip.hidden = false;
+  const x = ev.clientX + 14, y = ev.clientY + 14;
+  tip.style.left = Math.min(x, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = (y + tip.offsetHeight > innerHeight ? ev.clientY - tip.offsetHeight - 10 : y) + "px";
 });
 
 setForm(loadState());

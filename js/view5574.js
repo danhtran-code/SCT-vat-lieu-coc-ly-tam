@@ -157,8 +157,8 @@ function reportBlocks({ r, L, tr, lang, title, subtitle, meta, groups, table, mo
   li("Mô hình phi tuyến 9.3.2.2.5: tiết diện phẳng, bê tông nén theo R_{b,n}, bê tông kéo hình thang theo R_{bt,ser} với ε_{bt,u} = 0,00015 (8.2.2.2.3); lực nén trước P xem như ngoại lực (9.3.1.4). Vết nứt hình thành khi biến dạng kéo biên đạt ε_{bt,u}.",
     "Nonlinear model 9.3.2.2.5: plane sections, concrete compression on R_{b,n}, trapezoidal tension on R_{bt,ser} with ε_{bt,u} = 0.00015 (8.2.2.2.3); prestress P acts as an external force (9.3.1.4). Cracking starts when the extreme tensile strain reaches ε_{bt,u}.");
   eqs("N_{crc} = R_{bt,ser}·A_{red} + P   (165), 9.3.1.4");
-  li("Ngưỡng nứt không phụ thuộc thời hạn tải nên hai đường II-S và II-L trùng nhau.",
-    "The cracking threshold does not depend on load duration, so curves II-S and II-L coincide.");
+  li("Theo 6.1.4.6, hình thành vết nứt dùng đặc trưng ngắn hạn của bê tông nên M_{crc} không phụ thuộc thời hạn tải: chỉ có một đường II. Trên đường này, điểm S là nội lực toàn phần (tải ngắn hạn và dài hạn), điểm L là nội lực dài hạn. Thời hạn tải chỉ ảnh hưởng bề rộng vết nứt (φ_{1}).",
+    "Per 6.1.4.6 crack formation uses the short-term concrete characteristics, so M_{crc} does not depend on load duration: there is a single curve II. Points S are the total actions, points L the sustained actions. Load duration affects only the crack width (φ_{1}).");
 
   h2(5, "TTGH II · Bề rộng vết nứt (8.2.2.3, 9.3.2.3)", "SLS · Crack width (8.2.2.3, 9.3.2.3)");
   eqs("a_{crc,i} = φ_{1}·φ_{2}·φ_{3}·ψ_{s}·σ_{s}/E_{s}·l_{s}   (166)",
@@ -252,7 +252,7 @@ function reportBlocks({ r, L, tr, lang, title, subtitle, meta, groups, table, mo
   const nm = series.filter((s) => /^I/.test(s.id));
   let sub = 1;
   B.push({ t: "h2", s: `3.${++sub}. ` + tr("Biểu đồ tương tác N–M", "N–M interaction diagram"), minSpace: 120 });
-  B.push(chart(nm, tr("N–M · I sức kháng, II hình thành nứt · S ngắn hạn, L dài hạn (hai đường II trùng nhau)", "N–M · I strength, II cracking · S short term, L long term (II curves coincide)")));
+  B.push(chart(nm, tr("N–M · I sức kháng, II hình thành nứt · S ngắn hạn, L dài hạn", "N–M · I strength, II cracking · S short term, L long term")));
   B.push(tabTitle(tr("Giá trị tại các điểm đặc biệt của đường N–M", "Values at characteristic points of the N–M curves")));
   B.push(keyTable(nm, "M", "kN·m"));
   const w = series.filter((s) => /^W/.test(s.id));
@@ -279,7 +279,7 @@ function reportBlocks({ r, L, tr, lang, title, subtitle, meta, groups, table, mo
   B.push({ t: "h1", s: "4. " + tr("KẾT LUẬN", "CONCLUSION"), minSpace: 80 });
   B.push({ t: "p", s: tr("Khả năng chịu lực của tiết diện cọc ", "Section resistance of pile ") + designTitle + ":" });
   const kp = (id, key = "M") => { const s = series.find((x) => x.id === id); return s ? keyPoints(s.points, key) : null; };
-  const IS = kp("I-S"), IL = kp("I-L"), CR = kp("II-S"), QS = kp("Q-S", "capacity"), QL = kp("Q-L", "capacity"), QJ = kp("Q-JIS", "capacity");
+  const IS = kp("I-S"), IL = kp("I-L"), CR = kp("II"), QS = kp("Q-S", "capacity"), QL = kp("Q-L", "capacity"), QJ = kp("Q-JIS", "capacity");
   const res = [
     [tr("Khả năng chịu kéo đúng tâm (52)", "Concentric tensile resistance (52)"), "N_{u,t}", "kN", e.Nut],
     [tr("Lực kéo hình thành vết nứt (165)", "Cracking tensile force (165)"), "N_{crc}", "kN", e.Ncrc],

@@ -193,7 +193,7 @@ assert.equal(calculate5574({...bed,jack:950,slip:0,temp:0,bed:0,creep:0}).pre.lo
 assert.ok(calculate5574({...bed,relax:null}).errors.length)
 for(const lang of ['vi','en']){
   const view=report5574(sample,{},lang)
-  assert.deepEqual(view.series.map(v=>v.id),['I-S','I-L','II-S','II-L','W-S','W-L','Q-S','Q-L','Q-JIS'])
+  assert.deepEqual(view.series.map(v=>v.id),['I-S','I-L','II','W-S','W-L','Q-S','Q-L','Q-JIS'])
   assert.doesNotMatch(reportToHtml(view.blocks),/NaN|undefined|Infinity/)
   // Thuyết minh: không còn bảng tọa độ, không còn biểu đồ miền kéo và biểu đồ từng đường lẻ.
   assert.ok(!view.blocks.some(b=>b.t==='table'&&b.head?.[2]==='ε_{top} (‰)'))

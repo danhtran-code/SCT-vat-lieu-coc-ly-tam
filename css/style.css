@@ -173,3 +173,11 @@ input[readonly] { color: var(--brand); background: #edf4fc; border-color: #d1e2f
 .load-intro { scroll-margin-top:95px; }
 #jump-loads { margin:4px 0 6px; font-size:14px; font-weight:700; }
 #load-output .r-table td { padding:5px 3px; }
+
+/* Tooltip khi rê chuột lên biểu đồ */
+svg[data-hover] { cursor: crosshair; }
+.chart-tip { position: fixed; z-index: 50; pointer-events: none; background: #fff; border: 1px solid #c9d3dc;
+  border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.15); padding: 5px 8px; font-size: 12.5px; line-height: 1.4;
+  white-space: nowrap; color: #1b2733; }
+.chart-tip[hidden] { display: none; }
+@media print { .chart-tip { display: none; } }

@@ -2,7 +2,7 @@
 // dựng thành danh sách khối để vẽ ra HTML (xem trước) và PDF.
 import { fmt } from "./fmt.js";
 import { groupsFor, STD_ROWS, COEFS, getVal, unitText } from "./rows.js";
-import { sectionFigure, mnFigure, interaction } from "./figures.js";
+import { sectionFigure, mnFigure } from "./figures.js";
 
 const T = {
   vi: {
@@ -182,9 +182,6 @@ export function r5Tension(r,lang="vi") {
     lines.push({t:"note",s:en?"Mu is the nominal failure curve (γm = 1, JIS A 5373 / COPITA) and has no safety margin. Compare service actions with the allowable long-term (Mal) and short-term (Mas) curves of JP S-601-05."
       :"Mu là đường phá hoại danh nghĩa (γm = 1, JIS A 5373 / COPITA), chưa có hệ số an toàn. Nội lực sử dụng cần so với đường cho phép dài hạn (Mal) và ngắn hạn (Mas) theo JP S-601-05."});
   }
-  const series={id:"M–N",color:"#075586",points:r.mn.points.filter(pt=>pt.N<=0),
-    demands:d?.N<0?[{...d,code:"N–M"}]:[],signLabel:en?"N < 0 tension":"N < 0 kéo"};
-  lines.push({t:"fig",fig:interaction([series]),width:140,caption:en?"Tensile and eccentric tension branch":"Miền kéo và kéo lệch tâm"});
   return lines;
 }
 
@@ -515,7 +512,7 @@ export function buildReport(r, info, lang = "vi") {
       ].map((cells) => ({ cells })), small: true, keep: true });
   }
   const tension = r5Tension(r, lang);
-  B.push(...tension.filter((b) => b.t !== "fig"));
+  B.push(...tension);
 
   B.push({ t: "h2", s: `3.5. ${M.r35}` });
   B.push({ t: "p", s: L.s5p(f(r.L, 2), r.layers, r.SF).replace(/:$/, ` = ${f(r.qc, 3)} kN/m.`) });
