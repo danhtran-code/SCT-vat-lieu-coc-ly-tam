@@ -78,3 +78,10 @@ const axial=calculate5574({NS:mid,MS:0,wS:0,ND:mid,MD:0,wD:.1});
 assert.equal(axial.extra.serviceCases[0].full.review,true);
 assert.equal(axial.extra.serviceCases[0].ws,null);
 assert.equal(axial.extra.serviceCases[0].wd,null);
+
+// 8.2.2.3.3: Abt ≤ 0,5h thì As chỉ lấy thép trong Abt (Gem-check-rev 01, T2-1).
+{
+  const {example1100}=await import('../js/example5574.js');
+  const w=calculate5574({...example1100,wS:.2,wD:.1,loads:{II:[{NS:-3800,MS:0}]}}).extra.serviceCases[0].full.w;
+  assert.ok(Math.abs(w-.2447)<.002,'a_crc kéo đúng tâm '+w);
+}

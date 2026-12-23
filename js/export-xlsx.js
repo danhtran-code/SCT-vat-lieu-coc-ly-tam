@@ -78,7 +78,7 @@ export async function exportXlsx(r, info, lang = "vi") {
   const NOK = vi ? "Không thỏa TCVN" : "Not satisfied";
   const NOK2 = vi ? "Không đảm bảo" : "Not satisfied";
   const checkF = {
-    sce: ["({sce}-{std.sce})/{std.sce}", "F#>=-0.05", vi ? "Không thỏa" : "Not satisfied", "0.0%"],
+    sce: ["({sce}-{std.sce})/{std.sce}", "F#>=-0.05", vi ? "Không thỏa" : "Not satisfied", "0.0%"], // > +5 %: cảnh báo trên web
     Mcr: ["{Mcr}/{std.Mcr}", jpp ? "F#>=0.95" : "F#>=1", NOK, "0.00"],
     Mu: [jpp ? "{Mu}/{std.Mu}" : r.checks.Mu?.ref === "table" ? "{Mu}/{std.Mcr}" : "{Mu}/{Mcr}", jpp ? "F#>=0.95" : "F#>={std.ratio}", NOK, "0.00"],
     Qs: ["{Qs}/{std.Q}", jpp ? "F#>=0.95" : "F#>=1", NOK, "0.00"],

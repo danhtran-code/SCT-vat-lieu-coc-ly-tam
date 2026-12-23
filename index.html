@@ -2,12 +2,12 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="d54078447668">
+<meta name="app-version" content="b88421d653ab">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SCT vật liệu cọc ly tâm – TCVN 7888 và TCVN 5574</title>
 <meta name="description" content="Tính sức chịu tải theo vật liệu cọc bê tông ly tâm ứng lực trước theo TCVN 7888 và TCVN 5574, xuất báo cáo PDF và Excel.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=8855daa5ab">
+<link rel="stylesheet" href="css/style.css?v=81f8659de7">
 </head>
 <body>
 <header class="top">
@@ -109,12 +109,12 @@
         </div>
         <p class="hint" id="effective"></p>
         <p class="hint" id="pc-ref"></p>
-        <p class="hint">σ<sub>sp</sub> là ứng suất theo giai đoạn tính. Kiểm tra giá trị ví dụ 850 MPa theo hồ sơ căng và hao tổn.</p>
+        <p class="hint">σ<sub>sp</sub> là ứng suất theo giai đoạn tính. Kiểm tra giá trị ví dụ 850 MPa theo hồ sơ căng và hao tổn. Theo TCVN 5574, σ<sub>sp</sub> chưa trừ co ngắn đàn hồi khi truyền lực (đã kể qua A<sub>red</sub>). Không nhập trực tiếp σ<sub>pe</sub> của tab TCVN 7888, vì σ<sub>pe</sub> đã trừ co ngắn đàn hồi, sẽ bị trừ hai lần.</p>
       </fieldset>
       <fieldset><legend>Hao tổn · Căng trên bệ</legend>
         <div class="grid2">
           <label>Rbp truyền lực (MPa)<input name="Rbp" type="number" step="any" min="0"></label>
-          <label>Ứng suất khi thêm tải<select name="transfer"><option value="0.7">Tăng</option><option value="0.9">Không tăng</option></select></label>
+          <label>Ứng suất bê tông khi chịu tải (9.1.11)<select name="transfer"><option value="0.7">Tăng: σbp ≤ 0,7Rbp</option><option value="0.9">Giảm hoặc không đổi: σbp ≤ 0,9Rbp</option></select></label>
           <label>σ ban đầu (MPa)<input type="number" min="0" step="any" name="jack"></label>
           <label>Chùng Δσ₁ (MPa)<input type="number" min="0" step="any" name="relax"></label>
           <label>Chênh nhiệt (°C)<input type="number" min="0" step="any" name="temp"></label>
@@ -123,7 +123,7 @@
           <label>Chiều dài căng (mm)<input type="number" min="0" step="any" name="spanPC"></label>
           <label>φ từ biến, Bảng 11<input type="number" min="0" step="any" name="creep"></label>
           <label>Nén RC thủ công (MPa)<input type="number" min="0" step="any" name="rcLoss"></label><label>Dưỡng hộ<select name="heat"><option value="0">Thường</option><option value="1">Gia nhiệt áp suất khí quyển</option></select></label>
-        </div><p class="hint">Để trống σ ban đầu để dùng σsp đã nhập và nén RC theo hồ sơ. Khi nhập σ ban đầu, bỏ qua hai ô thủ công. Nhập chùng và khuôn từ hồ sơ. Riêng thanh hoặc dây TCVN căng cơ học, bỏ trống chùng để dùng (207) hoặc (209). Chỉ xét truyền lực đúng tâm, không mô men.</p></fieldset>
+        </div><p class="hint">Để trống σ ban đầu để dùng σsp đã nhập và nén RC theo hồ sơ. Khi nhập σ ban đầu, bỏ qua hai ô thủ công. Nhập chùng và khuôn từ hồ sơ. Riêng thanh hoặc dây TCVN căng cơ học, bỏ trống chùng để dùng (207) hoặc (209). Chỉ xét truyền lực đúng tâm, không mô men. Cọc chịu nén làm ứng suất nén trong bê tông tăng thêm, nên thường lấy 0,7R<sub>bp</sub> (9.1.11). φ<sub>b,cr</sub> tra Bảng 11 theo độ ẩm, B60–B100 dùng chung một giá trị.</p></fieldset>
       <div class="load-intro" id="load-intro">
         <strong>Tổ hợp tải trọng</strong>
         <p class="hint"><b>N âm là kéo, N dương là nén.</b> N và |Q| tính bằng kN, |M| bằng kN·m. Nhập nội lực đã tổ hợp, kể cả lệch tâm và hiệu ứng bậc hai. Ô trống tính bằng 0. Dòng toàn 0 được bỏ qua.</p>
@@ -273,12 +273,12 @@
 <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=552287711b",
-    "./js/calc.js": "./js/calc.js?v=75540d9ee2",
-    "./js/checks5574.js": "./js/checks5574.js?v=a3fee51660",
+    "./js/app.js": "./js/app.js?v=861708a714",
+    "./js/calc.js": "./js/calc.js?v=b35c7c927a",
+    "./js/checks5574.js": "./js/checks5574.js?v=7e23765eba",
     "./js/data.js": "./js/data.js?v=a1c028d7b5",
     "./js/example5574.js": "./js/example5574.js?v=e5d9340580",
-    "./js/export-xlsx.js": "./js/export-xlsx.js?v=16b8d4edc2",
+    "./js/export-xlsx.js": "./js/export-xlsx.js?v=3cf0660f0f",
     "./js/figures.js": "./js/figures.js?v=c054c4209a",
     "./js/fmt.js": "./js/fmt.js?v=eb5ef18c80",
     "./js/jpp-data.js": "./js/jpp-data.js?v=c2fa796a54",
@@ -287,15 +287,15 @@
     "./js/materials.js": "./js/materials.js?v=e8a4ba97a7",
     "./js/render-html.js": "./js/render-html.js?v=5f562330ac",
     "./js/render-pdf.js": "./js/render-pdf.js?v=8aef22b7ec",
-    "./js/report.js": "./js/report.js?v=75eb931ec0",
+    "./js/report.js": "./js/report.js?v=b4305f966d",
     "./js/results5574.js": "./js/results5574.js?v=826c016488",
-    "./js/rows.js": "./js/rows.js?v=64825bdb9a",
+    "./js/rows.js": "./js/rows.js?v=293e177fe5",
     "./js/view5574.js": "./js/view5574.js?v=3f851bf851",
     "./js/vn.js": "./js/vn.js?v=8340bed8d3"
   }
 }
 </script>
 <!-- importmap:end -->
-<script type="module" src="js/app.js?v=552287711b"></script>
+<script type="module" src="js/app.js?v=861708a714"></script>
 </body>
 </html>

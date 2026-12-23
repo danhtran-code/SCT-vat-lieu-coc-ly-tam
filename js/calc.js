@@ -112,7 +112,7 @@ export function calculate(input) {
     sce: SCE_STD[cls],
     ratio: MU_RATIO[cls],
     Mcr: lookup(MCR_STD, cls, Do),
-    Q: lookup(Q_STD, cls, Do),
+    Q: kind === "PC" ? null : lookup(Q_STD, cls, Do), // Bảng 1, chú thích: bền cắt chỉ áp dụng cho PHC
   };
   if (!jpp) std.Mu = std.Mcr == null ? null : std.ratio * std.Mcr;
 
@@ -145,7 +145,7 @@ export function calculate(input) {
   const Ac = Ao - Ap - Ar;
   const n = Ep / Ec, nr = Er / Ec;
   const Acr = Ac + nr * Ar; // tiết diện bê tông quy đổi kể thép thường, chịu lực nén trước (Ace − n·Ap)
-  const Ie = (Math.PI / 64) * (Do ** 4 - Di ** 4) + (n / 2) * Ap * rp ** 2 + ((nr - 1) / 2) * Ar * rr ** 2;
+  const Ie = (Math.PI / 64) * (Do ** 4 - Di ** 4) + ((n - 1) / 2) * Ap * rp ** 2 + ((nr - 1) / 2) * Ar * rr ** 2;
   const Ze = (2 * Ie) / Do;
 
   // ---------------------------------------------------------------- ứng suất căng
@@ -165,10 +165,9 @@ export function calculate(input) {
 
   // ---------------------------------------------------------------- dọc trục
   const alpha = pileType === "PC" ? 4 : 3.5;
-  const Ral = (fcu / alpha - sce / 4) * Ao / 1000;
+  const Ral = (fcu / alpha - sce / 4) * Ao / 1000 * num(p.kRa);
   const Ras = 2 * Ral;
   const Pmax = 0.8 * Ras;
-  const RalR5 = Ral * num(p.kRa); // K48 riêng của bảng tính, ngoài Phụ lục B
   const Ts = (sce * Acr) / 1000;
 
   // ---------------------------------------------------------------- cắt
@@ -184,8 +183,10 @@ export function calculate(input) {
     ns, ds, Dr, rr, fry, Er, Ar, nr, Acr, prc: Ar > 0,
     passive: Array.from({ length: Ar > 0 ? ns : 0 }, (_, i) => ({ angle: (2 * i + 1) * Math.PI / ns })),
     spi, spt, scpt, dsr, dspsi, spe, sce, sceDev, sceUser,
-    Mcr, kind, pileType, alpha, Ral, Ras, Pmax, RalR5, Ts, I, So, phi, Qs, std,
+    Mcr, kind, pileType, alpha, Ral, Ras, Pmax, Ts, I, So, phi, Qs, std,
     ecu: isNum(p.eps_cu) ? num(p.eps_cu) : epsCuAuto(fcu), ecuAuto: !isNum(p.eps_cu),
+    // TCVN 7888 6.3.3: lớp bê tông bảo vệ thép ứng lực trước (mặt ngoài và mặt trong)
+    cover: Math.min(Do - Dp, Dp - Di) / 2 - dpc / 2, coverMin: Do <= 400 ? 20 : Do <= 500 ? 25 : 35,
   };
   p.eps_cu = base.ecu; // giá trị thực dùng, để báo cáo và Excel hiển thị
 
@@ -224,7 +225,7 @@ export function calculate(input) {
   // Với cọc JPP: so với giá trị catalog, cho phép thấp hơn tới 5 % (sai khác mô hình), như σce.
   const jppOk = (x) => x >= 0.95;
   const checks = {
-    sce: sceDev == null ? null : { ratio: sceDev, ok: !(sceDev < -0.05) },
+    sce: sceDev == null ? null : { ratio: sceDev, ok: !(sceDev < -0.05), high: !jpp && sceDev > 0.05 },
     Mcr: std.Mcr == null ? null : { ratio: Mcr / std.Mcr, ok: jpp ? jppOk(Mcr / std.Mcr) : Mcr / std.Mcr >= 1 },
     // TCVN 7888 §6.6 và JIS A 5373 E.1: Mu ≥ k·Mcr của Bảng 1. Ngoài bảng mới dùng Mcr tính toán.
     Mu: jpp ? { ratio: Mu / std.Mu, ok: jppOk(Mu / std.Mu), ref: "jpp" }

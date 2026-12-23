@@ -90,7 +90,7 @@ function syncPileUI() {
     ? `Cọc chuẩn ${jppLabel(e)}: cấu tạo, vật liệu và σ<sub>ce</sub> điền theo catalog Japan Pile. Vẫn sửa được từng ô.`
     : kind === "PRC"
     ? "TCVN 7888 không quy định cọc PRC. Cấu tạo thép PC lấy theo bảng TCVN 7888 của loại cọc đã chọn, thép thường nhập theo hồ sơ."
-    : "Các ô dưới tự điền theo bảng thông số cọc điển hình TCVN 7888 khi đổi chủng loại, đường kính hoặc loại cọc. Vẫn sửa được từng ô.";
+    : "Các ô dưới tự điền theo bảng cấu tạo tham khảo (thực tế sản xuất) khi đổi chủng loại, đường kính hoặc loại cọc. Chiều dày t ở một số cỡ lớn hơn Bảng 1 TCVN 7888 (chú thích Bảng 1 cho phép tăng t). Vẫn sửa được từng ô.";
 }
 
 /** Cấu tạo thép PC theo bảng TCVN 7888 (loại cọc, đường kính); ô trống nếu bảng không có. */
@@ -384,7 +384,7 @@ function render() {
     card("M_{u}", "Moment kháng uốn cực hạn", r.Mu, "kNm", !ch.Mu ? "" : jpp ? `<div class="k-chk">M<sub>u,JPP</sub> = ${fmt(r.std.Mu, 1)} · tỷ số ${fmt(ch.Mu.ratio, 2)} · ${badge(ch.Mu)}</div>` : `<div class="k-chk">M<sub>u</sub>/M<sub>cr${ch.Mu.ref === "table" ? ",tc" : ""}</sub> = ${fmt(ch.Mu.ratio, 2)} ≥ ${r.std.ratio} · ${badge(ch.Mu)}</div>`),
     card("M_{al}", "Moment cho phép dài hạn (N = 0)", r.allow.long.M0, "kNm"),
     card("M_{as}", "Moment cho phép ngắn hạn (N = 0)", r.allow.short.M0, "kNm"),
-    card("σ_{ce}", "Ứng suất hữu hiệu bê tông", r.sce, "MPa", ch.sce ? `<div class="k-chk">${jpp ? "catalog JPP" : "quy định"} ${fmt(r.std.sce, 1)} MPa${r.sceUser ? " · nhập theo hồ sơ" : ""} · ${badge(ch.sce)}</div>` : r.sceUser ? '<div class="k-chk">nhập theo hồ sơ</div>' : ""),
+    card("σ_{ce}", "Ứng suất hữu hiệu bê tông", r.sce, "MPa", ch.sce ? `<div class="k-chk">${jpp ? "catalog JPP" : "quy định"} ${fmt(r.std.sce, 1)} MPa${r.sceUser ? " · nhập theo hồ sơ" : ""} · ${ch.sce.ok && ch.sce.high ? `<span class="badge hi">+${fmt(ch.sce.ratio * 100, 1)}% &gt; 5%</span>` : badge(ch.sce)}</div>` : r.sceUser ? '<div class="k-chk">nhập theo hồ sơ</div>' : ""),
   ].join("");
 
   $("#fig-sec").innerHTML = figureToSvg(sectionFigure(r));
@@ -392,9 +392,11 @@ function render() {
 
   const detail = detailTable(r, lang);
   const transport = ["M1", "M2", "M3"].map((k) => ch[k]);
-  const warn = transport.some((c) => !c.ok)
+  const warn = (transport.some((c) => !c.ok)
     ? `<p class="warn">Lưu ý cẩu lắp/vận chuyển: ${["M1", "M2", "M3"].filter((k) => !ch[k].ok).map((k) => `${k} (K = ${fmt(ch[k].ratio, 2)} &lt; ${r.SF})`).join(", ")} — xem mục 3.5 của báo cáo.</p>`
-    : "";
+    : "") +
+    (ch.sce?.high ? `<p class="warn">σ<sub>ce</sub> = ${fmt(r.sce, 2)} MPa cao hơn giá trị cấp tải ${fmt(r.std.sce, 0)} MPa là ${fmt(ch.sce.ratio * 100, 1)}%, vượt sai số ±5% của TCVN 7888:2014 mục 6.5. Kiểm tra lại cấp tải hoặc cấu tạo thép.</p>` : "") +
+    (r.cover < r.coverMin ? `<p class="warn">Lớp bê tông bảo vệ thép ứng lực trước ${fmt(r.cover, 1)} mm &lt; ${r.coverMin} mm theo TCVN 7888:2014 mục 6.3.3 (min của (Do − Dp)/2 và (Dp − Di)/2, trừ Ø/2).</p>` : "");
   $("#detail").innerHTML = reportToHtml(tension.slice(-1)) + `<h3 class="sec">Bảng tính chi tiết</h3>${warn}${reportToHtml([detail])}`;
 }
 

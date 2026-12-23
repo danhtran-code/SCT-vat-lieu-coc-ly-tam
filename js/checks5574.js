@@ -232,12 +232,21 @@ function service(g,model){
   }
   function width(s,onset,cr){
     if(!s||(!onset&&cr.N>=0))return null;
-    const tension=bars.filter(b=>s.e+s.k*b.y<0);
-    const As=tension.reduce((a,b)=>a+b.a,0);
-    if(!As)return null;
+    const all=bars.filter(b=>s.e+s.k*b.y<0);
+    if(!all.length)return null;
+    // 8.2.2.3.3: Abt theo chiều cao vùng kéo xt, trong khoảng [2a; 0,5h].
+    // As lấy các thanh nằm trong Abt để tỷ số Abt/As nhất quán khi giới hạn 0,5h có hiệu lực.
+    // a: từ hợp lực của thép chịu kéo đến mép kéo (trọng số theo lực từng thanh).
+    const force=b=>-b.a*b.E*(s.e+s.k*b.y), sum=all.reduce((v,b)=>v+force(b),0);
+    const a=r+all.reduce((v,b)=>v+force(b)*b.y,0)/sum;
     const xt=cr.top<=0?D:-D*cr.bottom/(cr.top-cr.bottom);
-    const h=Math.min(r,Math.max(xt,2*(r+Math.min(...tension.map(b=>b.y)))));
+    const h=Math.min(r,Math.max(xt,2*a));
+    const tension=all.filter(b=>b.y<=h-r+1e-9);
+    const As=tension.reduce((v,b)=>v+b.a,0);
+    if(!As)return null;
     const Abt=area(h-r)-area(-r);
+    // 8.2.2.3.2: φ3 = 1,2 khi kéo; P là ngoại lực nên xét lực dọc tổng N + P.
+    const phi3=cr.N*1000+P<0?1.2:1;
     let w=0;
     for(const bar of tension){
       const {d,E,y,fy,bond}=bar;
@@ -247,7 +256,7 @@ function service(g,model){
 
       const L=Math.max(100,10*d,Math.min(400,40*d,.5*Abt*d/As));
       const psi=Math.max(0,1-.8*sig0/sigma);
-      w=Math.max(w,(cr.N<0?1.2:1)*bond*psi*sigma/E*L);
+      w=Math.max(w,phi3*bond*psi*sigma/E*L);
     }
     return w;
   }

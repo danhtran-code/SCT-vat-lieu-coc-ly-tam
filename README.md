@@ -39,7 +39,7 @@ So với catalog: JP-CPRC Mal, Mas lệch 0–3 %; JP-PHC lệch tới 7 % ở D
 - catalog JP-CPRC không ghi PCD: lấy PCD của JP-PHC cùng D, đường kính vòng thép thường Dr suy ngược từ Ie;
 - thép thường JP-CPRC dùng SD345 (σry = 345 MPa; tab 5574 quy đổi Rs = 300 MPa).
 
-Khi chọn cọc JPP, trên web so sánh Mcr, Mu và Qs (chỉ JP-PHC) so với giá trị catalog: đạt khi tỷ số ≥ 0,95 (sai số 5 %). σce vẫn không được thấp hơn quá 5 %. Ral của app theo TCVN 7888 Phụ lục B, khác Nal của catalog (Nal = (σca − σce)·Ae), nên chỉ để đối chiếu. Kết quả với toàn bộ 301 cọc: Mcr/Mc = 0,986–1,022, Mu/Mu catalog = 0,964–1,018, Qs/Qu = 0,982–1,005.
+Khi chọn cọc JPP, trên web so sánh Mcr, Mu và Qs (chỉ JP-PHC) so với giá trị catalog: đạt khi tỷ số ≥ 0,95 (sai số 5 %). σce vẫn không được thấp hơn quá 5 %. Ral của app theo TCVN 7888 Phụ lục B, khác Nal của catalog (Nal = (σca − σce)·Ae), nên chỉ để đối chiếu. Kết quả với toàn bộ 301 cọc: Mcr/Mc = 0,978–1,014, Mu/Mu catalog = 0,964–1,018, Qs/Qu = 0,982–1,005.
 
 Dữ liệu ở `js/jpp-data.js`, trích từ hai file PDF catalog (không đưa lên repo) bằng:
 
@@ -85,7 +85,7 @@ Bản web được chuyển từ bảng tính `SCTVL coc ly tam theo TCVN7888 R5
 | Cắt | Qs (công thức Hiệp hội Bê tông Nhật Bản) |
 | Uốn | Mcr, đường nứt Mcr(N) = Mcr + N·Ze/Ae (JIS A 5373 E.1), đường cong tương tác M-N cực hạn (từ kéo đều tới nén đều), Mu tại N = 0 |
 | Cẩu lắp, vận chuyển | M1 (móc C hai đầu), M2 (xếp chồng kê L/5), M3 (cẩu 1 điểm L/3) |
-| Kiểm tra với TCVN 7888 | σce, Mcr, Mu ≥ k·Mcr (Bảng 1, mục 6.6), Qs so với bảng quy định theo cấp tải A / AB / B / C |
+| Kiểm tra với TCVN 7888 | σce (mục 6.5: dưới −5 % là không đạt, trên +5 % có cảnh báo), Mcr, Mu ≥ k·Mcr (Bảng 1, mục 6.6), Qs so với Bảng 1 chỉ cho PHC (chú thích Bảng 1), cảnh báo lớp bảo vệ thép PC theo mục 6.3.3 |
 
 Mu và đường cong M-N tính theo cách dùng cho cọc bê tông đúc sẵn của JIS A 5373 (Phụ lục E,
 cũng là nguồn của TCVN 7888 Bảng 5) và sổ tay COPITA 2009:
@@ -100,6 +100,8 @@ cũng là nguồn của TCVN 7888 Bảng 5) và sổ tay COPITA 2009:
 
 Với các tiết diện tra bảng, mô men dưới lực nén N1, N2, N3 bằng 1,00–1,12 lần giá trị
 JIS A 5373 / TCVN 7888 Bảng 5 (trung bình 1,05).
+
+Ie = π/64·(Do⁴ − Di⁴) + (n − 1)/2·Ap·rp² (JP S-601-05 (1-3)); file Excel R5 gốc dùng n/2 nên Ie, Mcr của app thấp hơn R5 khoảng 0,5–1,3 %. Hệ số kRa nhân vào Ral trên web, thuyết minh và Excel; Excel chọn α theo chủng loại (PC 4, PHC 3,5). Bảng cấu tạo tự điền là bảng tham khảo theo thực tế sản xuất, một số cỡ có t lớn hơn Bảng 1.
 
 Kiểm tra Mu theo TCVN 7888 mục 6.6: Mu ≥ k·Mcr, với Mcr lấy ở Bảng 1 (k = 1,5 / 1,65 / 1,8 / 2,0).
 File Excel gốc so với Mcr tính toán đã nhân 0,8, có thể cho kết quả đạt sai.

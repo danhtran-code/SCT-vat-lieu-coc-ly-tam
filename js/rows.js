@@ -65,7 +65,7 @@ export const GROUPS = [
       { key: "n", vi: "Hệ số quy đổi tiết diện thép/bê tông", en: "Modular ratio", sym: "n", unit: "-", dec: 3, xl: "{Ep}/{Ec}" },
       { key: "nr", vi: "Hệ số quy đổi thép thường/bê tông", en: "Modular ratio of deformed bars", sym: "n_{r}", unit: "-", dec: 3, xl: "{Er}/{Ec}", prc: true },
       { key: "Acr", vi: "Tiết diện bê tông quy đổi kể thép thường", en: "Concrete area transformed with deformed bars", sym: "A_{c,r}", unit: "mm²", dec: 0, xl: "{Ac}+{nr}*{Ar}", prc: true },
-      { key: "Ie", vi: "Moment quán tính tiết diện quy đổi", en: "Moment of inertia of transformed section", sym: "I_{e}", unit: "mm⁴", dec: "e", xl: "PI()/64*({Do}^4-{Di}^4)+{n}/2*{Ap}*{rp}^2+({nr}-1)/2*{Ar}*({Dr}/2)^2" },
+      { key: "Ie", vi: "Moment quán tính tiết diện quy đổi", en: "Moment of inertia of transformed section", sym: "I_{e}", unit: "mm⁴", dec: "e", xl: "PI()/64*({Do}^4-{Di}^4)+({n}-1)/2*{Ap}*{rp}^2+({nr}-1)/2*{Ar}*({Dr}/2)^2" },
       { key: "Ze", vi: "Moment kháng uốn tiết diện quy đổi", en: "Section modulus of transformed section", sym: "Z_{e}", unit: "mm³", dec: "e", xl: "2*{Ie}/{Do}" },
     ],
   },
@@ -91,7 +91,8 @@ export const GROUPS = [
   {
     vi: "Khả năng chịu tải dọc trục", en: "Axial load-bearing capacity",
     rows: [
-      { key: "Ral", vi: "Khả năng chịu tải nén dọc trục dài hạn", en: "Long-term axial compressive capacity", sym: "R_{al}", unit: "kN", dec: 1, xl: "({fcu}/IF({fcu}<80,4,3.5)-{sce}/4)*{Ao}/1000*{kRa}" },
+      { key: "alpha", vi: "Hệ số α (Phụ lục B: PC 4, PHC 3,5)", en: "Factor α (Annex B: PC 4, PHC 3.5)", sym: "α", unit: "-", dec: 1, xl: 'IF({kind}="PC",4,3.5)' },
+      { key: "Ral", vi: "Khả năng chịu tải nén dọc trục dài hạn", en: "Long-term axial compressive capacity", sym: "R_{al}", unit: "kN", dec: 1, xl: "({fcu}/{alpha}-{sce}/4)*{Ao}/1000*{kRa}" },
       { key: "Ras", vi: "Khả năng chịu tải nén dọc trục ngắn hạn", en: "Short-term axial compressive capacity", sym: "R_{as}", unit: "kN", dec: 1, xl: "2*{Ral}" },
       { key: "Pmax", vi: "Tải thi công lớn nhất", en: "Maximum construction load", sym: "P_{max}", unit: "kN", dec: 1, xl: "0.8*{Ras}" },
       { key: "Ts", vi: "Khả năng chịu kéo dọc trục", en: "Axial tensile capacity", sym: "T_{s}", unit: "kN", dec: 1, xl: "{sce}*{Acr}/1000" },
