@@ -45,6 +45,34 @@ export function pcSize(raw) {
 const tokenize = (text) => normalize(text).split(/[\s|;:]+/).map((t) => t.replace(/^[([{'"‘’“”]+|[)\]}'"‘’“”,]+$/g, "")).filter(Boolean);
 const isInt = (s) => /^\d+$/.test(s);
 
+/**
+ * Ghép chữ lớp text PDF thành dòng theo hướng hiển thị của trang (trang lưu xoay 90°/270° thì
+ * hàng bảng nằm dọc trong tọa độ gốc). vt: viewport.transform của pdf.js. Hai mẩu chữ cùng dòng khi
+ * tâm theo chiều cao lệch nhau không quá nửa cỡ chữ nhỏ hơn (ô số liệu cỡ chữ khác nhau vẫn ghép được).
+ */
+export function textLines(items, vt = [1, 0, 0, -1, 0, 0]) {
+  const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3],
+    m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+  const parts = [];
+  for (const it of items) {
+    if (!it.str?.trim()) continue;
+    const m = mul(vt, it.transform);
+    const h = Math.hypot(m[2], m[3]) || 1;
+    // Chỉ chữ nằm ngang khi hiển thị mới ghép dòng; chữ dọc (kích thước ghi xoay) đứng riêng.
+    const flat = Math.abs(m[1]) < 0.1 * Math.abs(m[0]);
+    parts.push({ x: m[4], cy: m[5] - h / 2, h, str: it.str, flat });
+  }
+  parts.sort((a, b) => a.cy - b.cy || a.x - b.x);
+  const lines = [];
+  for (const p of parts) {
+    const line = p.flat && lines.findLast((l) => l.flat && Math.abs(l.cy - p.cy) <= 0.5 * Math.min(l.h, p.h));
+    if (line) line.items.push(p);
+    else lines.push({ cy: p.cy, h: p.h, flat: p.flat, items: [p] });
+  }
+  return lines.sort((a, b) => a.cy - b.cy)
+    .map((l) => l.items.sort((a, b) => a.x - b.x).map((p) => p.str.trim()).join(" ")).join("\n");
+}
+
 /** Hàng số liệu của bảng thông số cọc: Do Dp Di [Dei] t [loại] Ø N1. */
 export function tableRows(text) {
   const tok = tokenize(text), out = [];
@@ -115,7 +143,8 @@ export function textSpecs(text) {
 
 /** Vật liệu trong ghi chú: cường độ bê tông fcu, giới hạn bền fpu và giới hạn chảy fpy của thép PC. */
 export function materials(text) {
-  const lines = normalize(text).split(/\n/), out = {};
+  // Tách theo dòng và theo mục ("- ", ";", "1. ") vì lớp chữ PDF hay dồn nhiều ghi chú vào một dòng.
+  const lines = normalize(text).split(/\n|;|\s[-–•]\s|\s(?=\d{1,2}\.\s+[A-Z])/), out = {};
   for (const raw of lines) {
     // Dấu tách nghìn và nhiễu OCR trong số 4 chữ số: "1,420", "1 420", "1, -420" = 1420.
     const line = raw.replace(/(?<![\d.,])([12])\s?[.,]?\s?-?\s?(\d{3})(?![\d.,])/g, "$1$2");
@@ -146,13 +175,30 @@ const key = (p) => [p.kind, p.cls, p.Do, p.t, p.Dp, p.N1, p.dpc].join("|");
  * Gom các loại cọc trong một tài liệu.
  * pages: [{page, text}]. Trả về danh sách cọc { values, src, pages, code }, src[field] = "drawing".
  */
+// Cùng chủng loại và Do mà ký hiệu ghi loại khác nhau (tên bản vẽ PHC-AB800, một ô ghi chú PHC-B800):
+// loại xuất hiện nhiều gấp đôi các loại kia thì coi là lỗi ghi chép, lấy loại đó.
+function majorityClass(codes) {
+  const groups = new Map();
+  for (const c of codes) {
+    const k = c.kind + "|" + c.Do;
+    groups.set(k, [...(groups.get(k) ?? []), c]);
+  }
+  for (const list of groups.values()) {
+    const n = {};
+    for (const c of list) if (c.cls) n[c.cls] = (n[c.cls] ?? 0) + 1;
+    const [best, ...rest] = Object.entries(n).sort((a, b) => b[1] - a[1]);
+    if (best && rest.length && best[1] >= 2 * rest.reduce((s, r) => s + r[1], 0)) for (const c of list) c.cls = best[0];
+  }
+  return codes;
+}
+
 export function extractPiles(pages) {
   const found = [];
   const docMat = {};
   for (const { page, text } of pages) {
     const mat = materials(text);
     for (const [k, v] of Object.entries(mat)) docMat[k] ??= v;
-    const rows = tableRows(text), codes = pileCodes(text), spec = textSpecs(text);
+    const rows = tableRows(text), codes = majorityClass(pileCodes(text)), spec = textSpecs(text);
     const add = (v) => found.push({ v: { ...v }, page, mat });
     if (rows.length) {
       for (const row of rows) {

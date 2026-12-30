@@ -1,7 +1,7 @@
 // Kiểm thử đọc thông số cọc từ chữ nhận dạng (OCR) của bản vẽ. Dữ liệu mẫu là trích đoạn chữ
 // Tesseract đọc được từ các bản vẽ ví dụ (đã bỏ tên dự án), giữ nguyên lỗi OCR thường gặp.
 import assert from "node:assert/strict";
-import { extractPiles, fillDefaults, tableRows, pileCodes, textSpecs, materials, pcSize, pileInputs } from "../js/drawing.js";
+import { extractPiles, fillDefaults, tableRows, pileCodes, textSpecs, materials, pcSize, pileInputs, textLines } from "../js/drawing.js";
 import { pageList } from "../js/ocr.js";
 import { calculate, DEFAULTS } from "../js/calc.js";
 import { buildMultiReport } from "../js/multi-report.js";
@@ -118,4 +118,27 @@ assert.throws(() => pageList("a", 3));
   const en = reportToHtml(buildMultiReport(items, {}, "en", "x.pdf"));
   assert.ok(!/NaN|undefined/.test(en) && en.includes("Pile schedule"));
 }
-console.log("Đọc bản vẽ: bảng thông số, ký hiệu, hồ sơ chữ, mặc định theo chuẩn và thuyết minh nhiều cọc OK");
+// PDF có lớp chữ, trang lưu xoay 270° (A3 đứng in ngang): hàng bảng nằm dọc trong tọa độ gốc,
+// ô số liệu cỡ chữ khác nhau; ghi chú vật liệu bị dồn một dòng; ô ký hiệu ghi lệch loại (B thay AB).
+{
+  const vt = [0, -1, -1, 0, 1190.55, 841.89]; // viewport.transform của pdf.js: A3, /Rotate 270, tỷ lệ 1
+  const cell = (str, y, size = 7.4, x = 84.6) => ({ str, transform: [0, -size, size, 0, x, y] });
+  const items = [
+    cell("PHC-AB800-L-TCVN 7888: 2014", 1100, 12, 820),
+    cell("800", 1144.4, 12.5, 82.7), cell("700", 1118.7), cell("540", 1100.4), cell("540", 1081.7), cell("130", 1062.6),
+    cell("10.7", 993.9), cell("24", 947.3), cell("471", 784.4), cell("777.2", 737.8),
+    cell("Do", 1138, 6.2, 110.9), cell("Dp", 1116.9, 6.2, 110.9),
+    cell("- GIỚI HẠN DẺO/ YIELD STRENGTH: 1275 MPa - GIỚI HẠN BỀN KÉO/ TENSILE STRENGTH: 1420MPa - CƯỜNG ĐỘ/ STRENGTH: 90 MPa", 900, 7.4, 600),
+    cell("8. KÝ HIỆU/ CODE: PHC-B800-L-TCVN 7888:2014", 900, 7.4, 500),
+    cell("PHC-AB800-TCVN-7888:2014", 300, 7.4, 60), cell("PHC-AB800-01-PV-REV.00", 300, 7.4, 40),
+  ];
+  const text = textLines(items, vt);
+  assert.deepEqual(tableRows(text), [{ Do: 800, Dp: 700, t: 130, Di: 540, dpc: 10.7, N1: 24 }]);
+  assert.deepEqual(materials(text), { fcu: 90, fpu: 1420, fpy: 1275 });
+  const piles = extractPiles([{ page: 1, text }]);
+  assert.equal(piles.length, 1);
+  assert.deepEqual(piles[0].values, { kind: "PHC", cls: "AB", Do: 800, t: 130, Dp: 700, N1: 24, dpc: 10.7, fcu: 90, fpu: 1420, fpy: 1275 });
+  // Hai loại khác nhau ghi ngang nhau thì vẫn là hai cọc.
+  assert.equal(extractPiles([{ page: 1, text: "PHC-A500 và PHC-B500" }]).length, 2);
+}
+console.log("Đọc bản vẽ: bảng thông số, ký hiệu, hồ sơ chữ, lớp chữ trang xoay, mặc định theo chuẩn và thuyết minh nhiều cọc OK");

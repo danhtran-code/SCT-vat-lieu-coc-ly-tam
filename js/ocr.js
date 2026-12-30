@@ -3,7 +3,7 @@
 // - PDF scan hoặc PDF AutoCAD có chữ dạng nét (SHX): vẽ trang ra ảnh bằng pdf.js rồi nhận dạng
 //   bằng Tesseract (tiếng Việt + tiếng Anh). Thư viện và dữ liệu ngôn ngữ nằm trong vendor/,
 //   chỉ tải khi dùng chức năng này (khoảng 14 MB lần đầu, sau đó trình duyệt giữ trong bộ nhớ đệm).
-import { tableRows, textSpecs, normalize } from "./drawing.js";
+import { tableRows, textSpecs, textLines, normalize } from "./drawing.js";
 
 const PDFJS = new URL("../vendor/pdfjs-4.10.38/", import.meta.url).href;
 const TESS = new URL("../vendor/tesseract-5.1.1/", import.meta.url).href;
@@ -95,19 +95,6 @@ export function pageList(spec, count) {
   return [...out].sort((x, y) => x - y);
 }
 
-// Chữ của lớp text PDF, gom theo dòng (cùng tọa độ y).
-function textLayer(content) {
-  const lines = new Map();
-  for (const it of content.items) {
-    if (!it.str?.trim()) continue;
-    const y = Math.round(it.transform[5]);
-    const line = lines.get(y) ?? [];
-    line.push([it.transform[4], it.str]);
-    lines.set(y, line);
-  }
-  return [...lines.entries()].sort((a, b) => b[0] - a[0])
-    .map(([, l]) => l.sort((a, b) => a[0] - b[0]).map((x) => x[1]).join(" ")).join("\n");
-}
 // Lớp chữ dùng được khi có đủ chữ và số (PDF AutoCAD chữ SHX thường không có hoặc chỉ vài ký tự).
 const usable = (text) => text.replace(/\s/g, "").length > 80 && /\d{3}/.test(text);
 
@@ -222,7 +209,7 @@ export async function readDocument(file, { pages: spec = "", onProgress = () => 
       const info = { page: n, index, total: list.length };
       onProgress({ ...info, stage: "Đọc trang", progress: 0 });
       const page = await doc.getPage(n);
-      const layer = textLayer(await page.getTextContent());
+      const layer = textLines((await page.getTextContent()).items, page.getViewport({ scale: 1 }).transform);
       if (usable(layer)) { out.push({ page: n, text: layer, method: "text" }); continue; }
       const base = page.getViewport({ scale: 1 });
       const scale = Math.min(DPI / 72, MAX_SIDE / Math.max(base.width, base.height));
