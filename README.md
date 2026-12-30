@@ -47,6 +47,23 @@ Dữ liệu ở `js/jpp-data.js`, trích từ hai file PDF catalog (không đưa
 uv run --no-project --with pymupdf python -I tools/extract_jpp.py Ref/JP-PHC_ST.pdf Ref/cprc.pdf
 ```
 
+## Đọc bản vẽ cọc
+
+Ô **Đọc bản vẽ** ở đầu biểu mẫu nhận tệp PDF (bản số xuất từ AutoCAD hoặc bản scan) hay ảnh, rồi lấy thông số cọc để nhập vào tab TCVN 7888 · JIS.
+
+- Chữ được nhận dạng ngay trong trình duyệt (pdf.js và Tesseract.js, tiếng Việt và tiếng Anh). Tệp không gửi đi đâu. Lần đầu dùng sẽ tải khoảng 14 MB bộ nhận dạng.
+- PDF có sẵn lớp chữ dùng được thì đọc lớp chữ, không chạy nhận dạng. PDF AutoCAD chữ SHX và bản scan thì nhận dạng từ ảnh trang vẽ ở 250 dpi. Ảnh được làm sạch trước khi đọc: lấy ngưỡng đen trắng, xóa đường kẻ bảng. Nếu đọc cả trang chưa ra hàng số liệu của bảng thông số, trang dưới tiêu đề "KÍCH THƯỚC / DIMENSION" được cắt dải để đọc lại. Dòng ghi chú thép chủ bị sót số lượng thì được phóng to để đọc lại.
+- Mỗi trang mất khoảng 6–9 s (A3, A4), riêng bản A1 khoảng 20 s. Với hồ sơ nhiều trang, nên ghi các trang cần đọc, ví dụ `6` hoặc `3-5, 8`.
+- Thông số được lấy theo thứ tự: bảng thông số cọc (Do, Dp, Di, t, loại, ØPC, số thanh), ký hiệu cọc (PHC-A400, PC-B500, PHC D600/400 loại A…), rồi ghi chú chữ (18 thanh Ø7,1, cường độ bê tông, σpu, σpy). OCR hay mất dấu thập phân (7.1 đọc thành 71), nên đường kính thép được khớp về cỡ thép PC chuẩn.
+- Thông số bản vẽ không thể hiện thì lấy mặc định theo chuẩn và tô vàng trong bảng kết quả, rê chuột để xem nguồn:
+  - t, Dp: cấu tạo dùng nhiều nhất của đường kính đó trong danh mục cọc của dự án bản vẽ cọc (`js/pile-std.js`, sinh bằng `tools/prep_pile_std.mjs`);
+  - số thanh và ØPC: bảng cấu tạo TCVN 7888 theo loại cọc;
+  - σcu: 80 MPa cho PHC, 60 MPa cho PC;
+  - thép PC: JIS G 3137 loại D (σpu 1420, σpy 1275 MPa);
+  - chủng loại và cấp tải không đọc được thì giả định PHC loại A.
+- Bản vẽ có nhiều loại cọc thì bảng liệt kê từng loại. Người dùng sửa ô, bỏ chọn hay thêm cọc, rồi bấm **Nhập** để đưa một cọc vào biểu mẫu, hoặc **Xuất thuyết minh các cọc đã chọn** để ra một PDF gồm: bảng thống kê các loại cọc, bảng kết quả chính, danh sách thông số lấy mặc định, và phụ lục thuyết minh đầy đủ cho từng cọc.
+- Thép thường của cọc PRC chưa đọc từ bản vẽ: nhập tay sau khi bấm Nhập. Bản vẽ trình bày khác mẫu thông thường có thể phải sửa tay. Nên đối chiếu với phần "Xem chữ nhận dạng".
+
 ## Thuyết minh PDF
 
 Thuyết minh trình bày theo thứ tự: **1. Cơ sở lý thuyết** (chỉ công thức), **2. Thông số đầu vào** (hình tiết diện, bảng hình học – vật liệu, bảng hệ số, bảng giá trị tham chiếu TCVN 7888 hoặc catalog JPP), **3. Kết quả** (bảng đặc trưng tiết diện, ứng suất trước, bảng sức chịu tải có cột yêu cầu – tỷ số – đánh giá, biểu đồ và bảng M–N, cẩu lắp, so sánh với catalog JPP), **4. Kết luận**. Thuyết minh chỉ trình bày kết quả tính. Đánh giá chỉ có ở mục cẩu lắp, vận chuyển và ở điểm nội lực N–M khi người dùng nhập. Các so sánh với TCVN 7888 Bảng 1 hay catalog JPP (Mcr, Mu, Qs, σce) chỉ hiện trên web để xem, cùng bảng diễn giải từng ô công thức.
@@ -162,10 +179,16 @@ js/figures.js         hình mặt cắt cọc, biểu đồ M-N (SVG + PDF)
 js/render-html.js     xem trước báo cáo
 js/render-pdf.js      xuất PDF (jsPDF)
 js/export-xlsx.js     xuất Excel (ExcelJS)
-vendor/               jsPDF (MIT), ExcelJS (MIT)
+js/drawing.js         đọc thông số cọc từ chữ nhận dạng, mặc định theo chuẩn
+js/ocr.js             vẽ trang PDF, làm sạch ảnh, nhận dạng chữ trong trình duyệt
+js/drawing-ui.js      hộp thoại đọc bản vẽ
+js/multi-report.js    thuyết minh nhiều loại cọc
+js/pile-std.js        cấu tạo phổ biến theo đường kính (từ danh mục cọc)
+vendor/               jsPDF (MIT), ExcelJS (MIT), pdf.js 4.10 (Apache 2.0), Tesseract.js 5.1 (Apache 2.0, dữ liệu tessdata_best_int)
 fonts/                Open Sans (Apache 2.0)
 tools/test_calc.mjs   kiểm thử so với Excel
 tools/test5574.mjs    kiểm tra nén đều, hội tụ, hình học chung và báo cáo
+tools/test-drawing.mjs kiểm tra đọc thông số từ chữ nhận dạng mẫu và thuyết minh nhiều cọc
 ```
 
 Kết quả chỉ mang tính tham khảo; người thiết kế chịu trách nhiệm kiểm tra.

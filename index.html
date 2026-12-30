@@ -2,12 +2,12 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="bae5daadb41c">
+<meta name="app-version" content="a1be9b354f22">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SCT vật liệu cọc ly tâm – TCVN 7888 và TCVN 5574</title>
 <meta name="description" content="Tính sức chịu tải theo vật liệu cọc bê tông ly tâm ứng lực trước theo TCVN 7888 và TCVN 5574, xuất báo cáo PDF và Excel.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=421031cfe1">
+<link rel="stylesheet" href="css/style.css?v=53282293f0">
 </head>
 <body>
 <header class="top">
@@ -36,6 +36,17 @@
 </nav>
 <main id="workspace" role="tabpanel" aria-labelledby="method-r5" class="layout">
   <form id="form" class="panel inputs" autocomplete="off">
+    <fieldset id="dwg-box">
+      <legend>Đọc thông số từ bản vẽ</legend>
+      <label>Bản vẽ hoặc hồ sơ cọc (PDF, ảnh)<input id="dwg-file" type="file" accept=".pdf,application/pdf,image/png,image/jpeg"></label>
+      <div class="grid2 dwg-row">
+        <label>Trang<input id="dwg-pages" type="text" placeholder="Tất cả · VD 1-3, 6"></label>
+        <button id="dwg-read" class="btn" type="button" disabled>Đọc bản vẽ</button>
+      </div>
+      <button id="dwg-open" class="btn ghost wide" type="button" hidden>Xem các loại cọc đã đọc</button>
+      <p class="hint">Đọc ngay trên máy, không gửi tệp đi đâu. Lần đầu tải bộ nhận dạng chữ khoảng 14 MB. Mỗi trang scan hoặc bản vẽ AutoCAD mất khoảng 5–30 giây, nên chọn trang có bảng thông số cọc. Thông số bản vẽ không có được lấy mặc định theo chuẩn và tô vàng.</p>
+    </fieldset>
+
     <fieldset>
       <legend>Cấu tạo cọc</legend>
       <div class="grid2">
@@ -268,6 +279,20 @@
   Cấu tạo mặc định theo bảng thông số cọc điển hình TCVN 7888:2014 (PC, PHC) và catalog Japan Pile JP-CPRC (PRC). Kết quả chỉ mang tính tham khảo, người thiết kế chịu trách nhiệm kiểm tra.
 </footer>
 
+<dialog id="dwg-dialog" class="dwg">
+  <div class="dwg-head">
+    <h2>Các loại cọc đọc từ bản vẽ</h2>
+    <button id="dwg-close" class="btn ghost small" type="button" aria-label="Đóng">×</button>
+  </div>
+  <div id="dwg-progress"><progress max="1" value="0"></progress><span></span>
+    <button id="dwg-cancel" class="btn ghost small" type="button">Hủy</button></div>
+  <div id="dwg-result"></div>
+  <div id="dwg-foot" class="dwg-foot" hidden>
+    <button id="dwg-add" class="btn ghost" type="button">Thêm cọc</button>
+    <button id="dwg-pdf" class="btn primary" type="button">Xuất thuyết minh các cọc đã chọn (PDF)</button>
+  </div>
+</dialog>
+
 <div id="toast" class="toast" hidden></div>
 
 <script src="vendor/jspdf.umd.min.js?v=85ba2cc3ff"></script>
@@ -276,10 +301,12 @@
 <script type="importmap">
 {
   "imports": {
-    "./js/app.js": "./js/app.js?v=9d7f86a5bb",
+    "./js/app.js": "./js/app.js?v=97df8146ed",
     "./js/calc.js": "./js/calc.js?v=9446d24ee7",
     "./js/checks5574.js": "./js/checks5574.js?v=9714e1d403",
     "./js/data.js": "./js/data.js?v=a1c028d7b5",
+    "./js/drawing-ui.js": "./js/drawing-ui.js?v=c6f510cd99",
+    "./js/drawing.js": "./js/drawing.js?v=9c99f35761",
     "./js/example5574.js": "./js/example5574.js?v=e5d9340580",
     "./js/export-xlsx.js": "./js/export-xlsx.js?v=ab63f18afb",
     "./js/figures.js": "./js/figures.js?v=49a3990224",
@@ -288,6 +315,9 @@
     "./js/jpp.js": "./js/jpp.js?v=3eb8e56b7f",
     "./js/loads.js": "./js/loads.js?v=4e54a2eaa5",
     "./js/materials.js": "./js/materials.js?v=1f9ced6c04",
+    "./js/multi-report.js": "./js/multi-report.js?v=fb8993906e",
+    "./js/ocr.js": "./js/ocr.js?v=b0afa27afc",
+    "./js/pile-std.js": "./js/pile-std.js?v=60465a44f9",
     "./js/render-html.js": "./js/render-html.js?v=5f562330ac",
     "./js/render-pdf.js": "./js/render-pdf.js?v=8aef22b7ec",
     "./js/report.js": "./js/report.js?v=1563b29422",
@@ -299,6 +329,6 @@
 }
 </script>
 <!-- importmap:end -->
-<script type="module" src="js/app.js?v=9d7f86a5bb"></script>
+<script type="module" src="js/app.js?v=97df8146ed"></script>
 </body>
 </html>

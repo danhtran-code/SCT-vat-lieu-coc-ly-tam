@@ -14,6 +14,7 @@ import { report5574 } from "./view5574.js";
 
 import { concrete, pcSteel, jis, cylinder, migrateMaterials } from "./materials.js";
 import { jppFor, jppId, jppLabel, jppEntry, jppInputs, jppSame } from "./jpp.js";
+import { initDrawingReader } from "./drawing-ui.js";
 
 const DEFAULTS = { ...R5_DEFAULTS, ...VN_DEFAULTS, kind:"PHC", mixType:"std", jisType:"D" };
 const TEXT_KEYS = new Set(["kind","cls","pcGrade","mixType","jisType","jpp","qjBasis","shearMethod","shearSec"]);
@@ -574,3 +575,40 @@ document.addEventListener("pointermove", (ev) => {
 
 setForm(loadState());
 activate(method);
+
+// Đọc bản vẽ: nhập một cọc vào tab TCVN 7888 hoặc tính nhiều cọc cho thuyết minh chung.
+const MAT_RESET = () => Object.fromEntries(MAT_KEYS.map((k) => [k, DEFAULTS[k]]));
+const prcDefaults = (q) => q.kind === "PRC" && !(Number(q.ns) > 0) ? { ns: q.N1, ds: 16, Ds: null, grade: 400 } : {};
+initDrawingReader({
+  apply(inputs, label) {
+    if (method !== "r5") activate("r5");
+    setFields(MAT_RESET());
+    setFields(inputs);
+    fillJpp("");
+    lastJpp = "";
+    setFields(prcDefaults({ ...inputs, ns: fields.ns.value }));
+    fields.pile.value = label;
+    syncPileUI();
+    syncR5();
+    render();
+  },
+  compute(inputs) {
+    const { inp } = readForm();
+    const q = { ...inp, ...MAT_RESET(), ...inputs, r5N: 0, r5M: 0 };
+    Object.assign(q, prcDefaults(q));
+    const r = calculate(q);
+    if (!(q.fpu >= q.fpy && q.fpy > 0)) r.errors.push("Nhập giới hạn bền và giới hạn chảy dương, với σpu ≥ σpy.");
+    else if (q.jisType !== "custom" && !r.errors.length && !pcSteel.jisD.accepts(r.dpc))
+      r.errors.push("Đường kính không thuộc Bảng 2 JIS G 3137.");
+    return r;
+  },
+  async pdf(blocks, name, foot) {
+    const { reportToPdf } = await import("./render-pdf.js");
+    const { info } = readForm();
+    const head = [info.company, info.project].filter(Boolean).join(" · ") || blocks[0].lines[0];
+    const doc = await reportToPdf(blocks, { base, header: head, footerLeft: foot, lang: $("#lang").value, standard: "TCVN 7888:2014" });
+    doc.save(name + ".pdf");
+  },
+  toast,
+  info: () => readForm().info,
+});
