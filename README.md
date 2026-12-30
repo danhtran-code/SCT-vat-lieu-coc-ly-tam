@@ -1,5 +1,13 @@
 # Sức chịu tải vật liệu cọc bê tông ly tâm
 
+**Mở ứng dụng:**
+
+- Cloudflare: https://sct-vat-lieu-coc-ly-tam.danhtran-code.workers.dev
+- GitHub Pages: https://danhtran-code.github.io/SCT-vat-lieu-coc-ly-tam/
+- Mã nguồn: https://github.com/danhtran-code/SCT-vat-lieu-coc-ly-tam
+
+Hai trang chạy cùng một bản, tự cập nhật mỗi khi đẩy lên nhánh main.
+
 Mở `index.html` qua máy chủ HTTP. Chọn tab **TCVN 7888:2014 · JIS** để tính theo TCVN 7888 và JIS A 5373 (JP S-601-05 cho PRC) hoặc **TCVN 5574:2018** để kiểm tra nén và uốn. Hai tab dùng chung cấu tạo cọc và thông tin báo cáo. Ứng dụng lưu dữ liệu trên trình duyệt. Liên kết chia sẻ chứa số liệu cả hai phương pháp và thông tin dự án.
 
 ## Cách nhập lực kéo
